@@ -19,32 +19,24 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func Track(name string, size int64, file any, isDownload bool) progress.Counter { //remoteFile represents Upload while clientFile represent Downloads
+func Track(name string, size int64, file io.ReadWriter, isDownload bool) progress.Counter { //remoteFile represents Upload while clientFile represent Downloads
 	transferInfo := TransferInfo{
 		Name:       name,
 		TotalSize:  size,
 		IsDownload: isDownload,
 	}
 
-	var p progress.Counter
-
-	//Check the type of file var
-	switch f := file.(type) {
-	case io.Reader:
-		p = progress.NewReader(f)
-		startTick(p, transferInfo)
-		return p
-
-	case io.Writer:
-		p = progress.NewWriter(f)
-		startTick(p, transferInfo)
-		return p
-
-	default:
-		LogsCh <- fmt.Sprintf("Failed to track %v due to the type mismatch: %v", name, file)
+	if isDownload {
+		pw := progress.NewWriter(file)
+		transferInfo.IsDownload = true
+		startTick(pw, transferInfo)
+		return pw
 	}
 
-	return nil
+	pr := progress.NewReader(file)
+	transferInfo.IsDownload = false
+	startTick(pr, transferInfo)
+	return pr
 }
 
 func GetHost() (string, error) {
