@@ -62,10 +62,13 @@ type TransferInfo struct {
 }
 
 const (
-	SERVICE                  = "_ftp._tcp"
-	DOMAIN                   = "local."
-	COMMONFTPNAME            = "my ftp server" //Default name sent from frontend
-	FILEANDMETADATASEPARATOR = "|meta="
+	SERVICE                   = "_ftp._tcp"
+	DOMAIN                    = "local."
+	COMMONFTPNAME             = "my ftp server" //Default name sent from frontend
+	FILEANDMETADATASEPARATOR  = "|meta="
+	TRANSFERS_ONGOING_EVENT   = "transfers:ongoing"       //Send TransfersInfo struct in data
+	TRANSFERS_COMPLETED_EVENT = "transfers:completed"     //Send TransfersInfo struct in data
+	CLIENT_DISCOVERED_EVENT   = "client:discover-servers" //Send ServerDiscoveryInfo struct in data
 )
 
 var (

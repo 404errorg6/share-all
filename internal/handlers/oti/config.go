@@ -1,4 +1,4 @@
-package oti
+package oti_handlers
 
 const (
 	APP_FILE_TRANSFER_PROTOCOL = "/share-all/ftp"
@@ -8,12 +8,13 @@ const (
 type TransferType int
 
 const (
-	FromServerToClient = iota
-	FromClientToServer
+	SendToClient = iota
+	RecvFromClient
 )
 
 type Header struct { //Sent as a request from client to server
 	ClientFileName string
+	ClientFileSize int
 	TransferType   TransferType
 	Path           string
 	IsDir          bool

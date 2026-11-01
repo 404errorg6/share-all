@@ -11,9 +11,9 @@ import (
 
 // Register events
 func StartEventSystem(app *application.App, win *application.WebviewWindow) {
-	application.RegisterEvent[config.ServerDiscoveryInfo]("client:discover-servers")
-	application.RegisterEvent[config.TransferInfo]("transfers:ongoing")
-	application.RegisterEvent[config.TransferInfo]("transfers:completed")
+	application.RegisterEvent[config.ServerDiscoveryInfo](config.CLIENT_DISCOVERED_EVENT)
+	application.RegisterEvent[config.TransferInfo](config.TRANSFERS_ONGOING_EVENT)
+	application.RegisterEvent[config.TransferInfo](config.TRANSFERS_COMPLETED_EVENT)
 
 	win.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		files := event.Context().DroppedFiles()

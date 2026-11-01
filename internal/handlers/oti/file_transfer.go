@@ -1,4 +1,4 @@
-package oti
+package oti_handlers
 
 import (
 	"bufio"
@@ -12,67 +12,13 @@ import (
 	"github.com/libp2p/go-libp2p/core/network"
 )
 
-func HandlerLS(s network.Stream) { //Dir info sent to the client
-	defer s.Close()
-
-	buf, err := io.ReadAll(s)
-	if err != nil {
-		config.LogsCh <- "Error reading the buffer: " + err.Error()
-		return
-	}
-
-	path := config.ResolveLocalPath(string(buf))
-	entry, err := os.Lstat(path)
-	if err != nil {
-		config.DisplayError(err, "")
-		return
-	}
-
-	if !entry.IsDir() {
-		config.LogsCh <- fmt.Sprintf("The path is not a directory: \"%v\"", path)
-		return
-	}
-
-	entries, err := os.ReadDir(path)
-	if err != nil {
-		config.LogsCh <- "Error reading directory: " + err.Error()
-		return
-	}
-
-	FSObjectArr := []config.FSObject{}
-
-	for _, entry := range entries {
-		newEntry := config.FSObject{}
-
-		info, err := entry.Info()
-		if err != nil {
-			config.DisplayError(err, "")
-			return
-		}
-
-		newEntry.IsFolder = info.IsDir()
-		newEntry.Name = info.Name()
-		newEntry.Size = int(info.Size())
-		newEntry.LastModified = info.ModTime()
-		FSObjectArr = append(FSObjectArr, newEntry)
-	}
-
-	FSObjJson, err := json.Marshal(FSObjectArr)
-	if err != nil {
-		config.LogsCh <- fmt.Sprintf("Error marshalling data: %v", err)
-		return
-	}
-
-	s.Write(FSObjJson)
-}
-
 func HandlerFileTransfer(s network.Stream) { //Handles client's file transfer requests
 	defer s.Close()
 	var header Header
 
 	headerBytes, err := bufio.NewReader(s).ReadString(byte('\n'))
 	if err != nil {
-		config.LogsCh <- "Error reading headerBytes: " + err.Error()
+		config.LogsCh <- fmt.Sprintf("Error reading headerBytes: %v", err)
 		return
 	}
 
@@ -83,14 +29,14 @@ func HandlerFileTransfer(s network.Stream) { //Handles client's file transfer re
 	}
 
 	path := config.ResolveLocalPath(header.Path)
-	if header.TransferType == FromServerToClient {
-		SendFromServerToClient(s, path)
+	if header.TransferType == SendToClient {
+		SendFileToClient(s, path)
 	} else {
-		SendFromClientToServer(s, path, header.ClientFileName)
+		RecvFileFromClient(s, path, header.ClientFileName)
 	}
 }
 
-func SendFromServerToClient(s network.Stream, path string) {
+func SendFileToClient(s network.Stream, path string) { //send file to client
 	info, err := os.Lstat(path)
 	if err != nil {
 		config.LogsCh <- fmt.Sprintf("Error lstat-ing path \"%v\": %v", path, err)
@@ -118,7 +64,7 @@ func SendFromServerToClient(s network.Stream, path string) {
 	config.LogsCh <- fmt.Sprintf("Sent %v successfully!", filepath.Base(path))
 }
 
-func SendFromClientToServer(s network.Stream, path, fileName string) {
+func RecvFileFromClient(s network.Stream, path, fileName string) { //recv from client
 	defer s.Close()
 
 	path = config.ResolveLocalPath(path)

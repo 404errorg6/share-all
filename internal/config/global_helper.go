@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -14,8 +15,28 @@ import (
 	"strings"
 
 	"github.com/jlaffaye/ftp"
+	"github.com/machinebox/progress"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+func Track(name string, size int64, remoteFile io.Reader, clientFile io.Writer) progress.Counter { //remoteFile represents Upload while clientFile represent Downloads
+	transferInfo := TransferInfo{
+		Name:      name,
+		TotalSize: size,
+	}
+
+	if remoteFile != nil {
+		pr := progress.NewReader(remoteFile)
+		transferInfo.IsDownload = false
+		startTick(pr, transferInfo)
+		return pr
+	}
+
+	pw := progress.NewWriter(clientFile)
+	transferInfo.IsDownload = true
+	startTick(pw, transferInfo)
+	return pw
+}
 
 func GetHost() (string, error) {
 	return getInterfaceIpv4Addr(WifiOrDataInterface.Name)
