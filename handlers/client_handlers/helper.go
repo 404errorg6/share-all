@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/404errorg6/FTP-server/config"
+	"github.com/404errorg6/share-all/config"
 	"github.com/jlaffaye/ftp"
 	"github.com/machinebox/progress"
 )
@@ -24,7 +24,7 @@ func GetNewConn() (*ftp.ServerConn, error) {
 }
 
 func startTracking(name string, size int64, isDownload bool, progressCh <-chan progress.Progress) {
-	info := TransferInfo{
+	info := config.TransferInfo{
 		TotalSize:  size,
 		Name:       name,
 		IsDownload: isDownload,

@@ -7,7 +7,7 @@ import (
 	"path"
 	"time"
 
-	"github.com/404errorg6/FTP-server/config"
+	"github.com/404errorg6/share-all/config"
 	"github.com/jlaffaye/ftp"
 	"github.com/machinebox/progress"
 )
@@ -66,8 +66,20 @@ func uploadWithProgress(remoteFilePath, localFilePath string) {
 	time.Sleep(time.Second)
 
 	go startTracking(localEntry.Name(), localEntry.Size(), false, progressCh)
-	func() {
-		uploadConn.Stor(remoteFilePath, trackedFile)
+	go func() {
+		meta := config.TransferInfo{
+			Name:       localEntry.Name(),
+			TotalSize:  localEntry.Size(),
+			IsDownload: true,
+		}
+
+		pathWithHeaders := config.EncodeNameWithHeaders(remoteFilePath, meta)
+		err := uploadConn.Stor(pathWithHeaders, trackedFile)
+		if err != nil {
+			config.LogsCh <- fmt.Sprintf("Upload failed for %v: %v", localEntry.Name(), err)
+		} else {
+			config.LogsCh <- fmt.Sprintf("Upload completed for %v", localEntry.Name())
+		}
 
 		//		uploadPass <- true
 		//	uploadConn.Logout()

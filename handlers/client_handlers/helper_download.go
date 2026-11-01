@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/404errorg6/FTP-server/config"
+	"github.com/404errorg6/share-all/config"
 	"github.com/jlaffaye/ftp"
 	"github.com/machinebox/progress"
 )
@@ -57,7 +57,6 @@ func downloadWithProgressBar(localFilePath, remoteFilePath string) { //Starts an
 
 	trackedLFile := progress.NewWriter(localFile)
 	progressCh := progress.NewTicker(context.Background(), trackedLFile, int64(remoteEntry.Size), time.Second)
-	fmt.Printf("Total size: %v\n", remoteEntry.Size)
 
 	go startTracking(remoteEntry.Name, int64(remoteEntry.Size), true, progressCh)
 	func() {

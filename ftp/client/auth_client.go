@@ -1,16 +1,29 @@
 package client
 
 import (
+	"fmt"
 	"os"
 
-	"github.com/404errorg6/FTP-server/config"
+	"github.com/404errorg6/share-all/config"
+
 	"github.com/jlaffaye/ftp"
 )
 
 func AuthClient(user, pass, addr string) error {
-	c, err := ftp.Dial(addr, ftp.DialWithTimeout(config.MaxTimeout), ftp.DialWithDebugOutput(os.Stdout))
-	if err != nil {
-		return err
+	var c *ftp.ServerConn
+	var err error
+
+	if config.Dev {
+		c, err = ftp.Dial(addr, ftp.DialWithTimeout(config.MaxTimeout), ftp.DialWithDebugOutput(os.Stdout))
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Dev mode activated")
+	} else {
+		c, err = ftp.Dial(addr, ftp.DialWithTimeout(config.MaxTimeout))
+		if err != nil {
+			return err
+		}
 	}
 
 	err = c.Login(user, pass)

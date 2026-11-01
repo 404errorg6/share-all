@@ -1,17 +1,80 @@
 package config
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 
 	"github.com/jlaffaye/ftp"
+	"github.com/machinebox/progress"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+func Track(name string, size int64, file io.ReadWriter, isDownload bool) progress.Counter { //remoteFile represents Upload while clientFile represent Downloads
+	transferInfo := TransferInfo{
+		Name:       name,
+		TotalSize:  size,
+		IsDownload: isDownload,
+	}
+
+	if isDownload {
+		pw := progress.NewWriter(file)
+		transferInfo.IsDownload = true
+		startTick(pw, transferInfo)
+		return pw
+	}
+
+	pr := progress.NewReader(file)
+	transferInfo.IsDownload = false
+	startTick(pr, transferInfo)
+	return pr
+}
+
+func GetHost() (string, error) {
+	return getInterfaceIpv4Addr(WifiOrDataInterface.Name)
+}
+
+func EncodeNameWithHeaders(name string, info TransferInfo) string {
+	jsonBytes, err := json.Marshal(info)
+	if err != nil {
+		LogsCh <- fmt.Sprintf("Error in syncing transfers while marshalling: %v", err)
+		return name
+	}
+
+	encoded := base64.URLEncoding.EncodeToString(jsonBytes)
+
+	return fmt.Sprintf("%v%v%v", name, FILEANDMETADATASEPARATOR, encoded) //Example: name.mp3|meta=headers
+}
+
+func DecodeNameWithHeaders(nameWithHeaders string) (string, TransferInfo, error) {
+	var info TransferInfo
+
+	name, encoded, found := strings.Cut(nameWithHeaders, FILEANDMETADATASEPARATOR)
+	if !found {
+		return name, info, fmt.Errorf("Error while reading name: metadata not found")
+	}
+
+	metaBytes, err := base64.URLEncoding.DecodeString(encoded)
+	if err != nil {
+		return name, info, err
+	}
+
+	err = json.Unmarshal(metaBytes, &info)
+	if err != nil {
+		return name, info, err
+	}
+
+	return name, info, nil
+}
 
 func ResolveRemotePath(c *ftp.ServerConn, remotePath string) (string, *ftp.Entry, error) {
 	if remotePath == "" || remotePath == "." {
@@ -110,14 +173,21 @@ func LocalFolderExists(localPath string) bool {
 	return info.IsDir()
 }
 
-/*
-func GetContentType(fileName string) string {
-	ext := filepath.Ext(fileName)
-	contentType := mime.TypeByExtension(ext)
-	if contentType == "" {
-		return "application/octet-stream"
-	}
+func DisplayError(err error, errType string) {
+	htmlTemplate := getErrWindowTemplate(err, errType)
 
-	return contentType
+	// Convert the HTML string into a Data URL
+	dataURL := "data:text/html," + url.PathEscape(htmlTemplate)
+
+	errorWindow := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:            "System Error",
+		Width:            450,
+		Height:           250,
+		Frameless:        false,
+		AlwaysOnTop:      true,
+		BackgroundColour: application.NewRGB(27, 38, 54),
+		URL:              dataURL,
+	})
+
+	errorWindow.Show()
 }
-*/

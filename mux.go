@@ -1,26 +1,20 @@
 package main
 
 import (
+	"github.com/404errorg6/share-all/config"
+	clienthandlers "github.com/404errorg6/share-all/handlers/client_handlers"
+	httphandlers "github.com/404errorg6/share-all/handlers/http_handlers"
+	serverhandlers "github.com/404errorg6/share-all/handlers/server_handlers"
 	"net/http"
-
-	"github.com/404errorg6/FTP-server/config"
-	clienthandlers "github.com/404errorg6/FTP-server/handlers/client_handlers"
-	httphandlers "github.com/404errorg6/FTP-server/handlers/http_handlers"
-	serverhandlers "github.com/404errorg6/FTP-server/handlers/server_handlers"
 )
 
 func Mux() *http.ServeMux {
 	mux := http.NewServeMux()
 
 	// HTTP Handles
-	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) { // Root Redirect to Browse Local
-		if r.URL.Path == "/" {
-			http.Redirect(w, r, "/pages/browse-local.html", http.StatusTemporaryRedirect)
-			return
-		}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { // Root logic
 		config.AssetsServer.ServeHTTP(w, r)
 	})
-	mux.HandleFunc("GET /api/logs", httphandlers.HandleLogs) //get logs
 	mux.HandleFunc("POST /api/http/web-share/start", httphandlers.HandleStartWebUI)
 	mux.HandleFunc("POST /api/http/web-share/stop", httphandlers.HandleStopWebUI)
 	mux.HandleFunc("GET /api/http/web-share/status", httphandlers.HandleWebStatus)

@@ -3,8 +3,8 @@ package serverhandlers
 import (
 	"net/http"
 
-	"github.com/404errorg6/FTP-server/config"
-	"github.com/404errorg6/FTP-server/ftp/server"
+	"github.com/404errorg6/share-all/config"
+	"github.com/404errorg6/share-all/ftp/server"
 )
 
 func HandleGetConnectedClients(w http.ResponseWriter, req *http.Request) {

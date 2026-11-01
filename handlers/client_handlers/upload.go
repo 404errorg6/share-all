@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/404errorg6/FTP-server/config"
-	"github.com/404errorg6/FTP-server/ftp/client"
+	"github.com/404errorg6/share-all/config"
+	"github.com/404errorg6/share-all/ftp/client"
 	"github.com/jlaffaye/ftp"
 )
 
@@ -165,6 +165,7 @@ func uploadFile(remoteDirPath, localFilePath string, c *ftp.ServerConn) error {
 		return err
 	}
 
+	config.LogsCh <- fmt.Sprintf("Uploading to remote path: %v", remoteFilePath)
 	uploadWithProgress(remoteFilePath, localFilePath)
 
 	return nil

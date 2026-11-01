@@ -3,7 +3,7 @@ package httphandlers
 import (
 	"net/http"
 
-	"github.com/404errorg6/FTP-server/config"
+	"github.com/404errorg6/share-all/config"
 )
 
 func HandleStopWebUI(w http.ResponseWriter, req *http.Request) {

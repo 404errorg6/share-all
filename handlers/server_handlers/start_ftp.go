@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/404errorg6/FTP-server/config"
-	"github.com/404errorg6/FTP-server/ftp/server"
+	"github.com/404errorg6/share-all/config"
+	"github.com/404errorg6/share-all/ftp/server"
 )
 
 func HandleStartFTP(w http.ResponseWriter, req *http.Request) {
@@ -26,9 +26,9 @@ func HandleStartFTP(w http.ResponseWriter, req *http.Request) {
 	anonymous := req.FormValue("anonymous_allowed")
 	writeAllowed := req.FormValue("write_allowed")
 
-	fmt.Printf("Form data:\n	name: %v\n	user: %v\n	pass: %v\n	server_port: %v\n	server_root_dir: %v\n	anonymous_allowed: %v\n	writeAllowed: %v\n", name, user, pass, port, newRoot, anonymous, writeAllowed)
+	config.LogsCh <- fmt.Sprintf("Form data:\n	name: %v\n	user: %v\n	pass: %v\n	server_port: %v\n	server_root_dir: %v\n	anonymous_allowed: %v\n	writeAllowed: %v\n", name, user, pass, port, newRoot, anonymous, writeAllowed)
 
-	err = initServer(name, user, pass, "", port, newRoot, writeAllowed, anonymous)
+	err = initServer(name, user, pass, port, newRoot, writeAllowed, anonymous)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -40,10 +40,10 @@ func HandleStartFTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	config.SendJSON(w, config.FTPServer.Host+":"+config.FTPServer.Port)
+	config.SendJSON(w, config.FTPServer.Conn.Addr())
 }
 
-func initServer(name, user, pass, host, port, root, writeAllowed, anonymous string) error {
+func initServer(name, user, pass, port, root, writeAllowed, anonymous string) error {
 	root = config.ResolveLocalPath(root)
 
 	if !config.LocalFolderExists(root) {
@@ -57,10 +57,6 @@ func initServer(name, user, pass, host, port, root, writeAllowed, anonymous stri
 
 	if strings.EqualFold(name, config.COMMONFTPNAME) {
 		name = config.DefFTPServerName
-	}
-
-	if host == "" {
-		host = config.DefFTPHost
 	}
 
 	if port == "" {
@@ -94,7 +90,6 @@ func initServer(name, user, pass, host, port, root, writeAllowed, anonymous stri
 	config.FTPServer.Name = name
 	config.FTPServer.User = user
 	config.FTPServer.Password = pass
-	config.FTPServer.Host = host
 	config.FTPServer.Port = port
 	config.FTPServer.RootDir = root
 	config.FTPServer.AnonymousAccessAllowed = isAnonymous

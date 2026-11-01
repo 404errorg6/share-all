@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/betamos/zeroconf"
 	ftpserver "github.com/fclairamb/ftpserverlib"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 type FSObject struct { //Struct used for sending to frontend to show entries
@@ -21,7 +21,6 @@ type MyServer struct { //FTP server's struct
 	Name                   string
 	User                   string
 	Password               string
-	Host                   string
 	Port                   string
 	RootDir                string
 	AnonymousAccessAllowed bool
@@ -34,8 +33,6 @@ type MyServer struct { //FTP server's struct
 }
 
 type MiniWebServer struct { //WEb-share server's struct
-	Host      string
-	Port      string
 	Conn      *http.Server //Initialized in handlers/http_handlers/start_web.go
 	IsRunning bool
 }
@@ -55,21 +52,35 @@ type ServerDiscoveryInfo struct { //Data sent in service discovery
 	AnonymousAllowed bool
 }
 
+type TransferInfo struct {
+	Name       string
+	TotalSize  int64
+	Percent    float64
+	Written    int64
+	IsDownload bool
+	IsComplete bool
+}
+
 const (
-	SERVICE       = "_ftp._tcp"
-	DOMAIN        = "local."
-	COMMONFTPNAME = "my ftp server" //Default name sent from frontend
+	SERVICE                   = "_ftp._tcp"
+	DOMAIN                    = "local."
+	COMMONFTPNAME             = "my ftp server" //Default name sent from frontend
+	FILEANDMETADATASEPARATOR  = "|meta="
+	TRANSFERS_ONGOING_EVENT   = "transfers:ongoing"       //Send TransfersInfo struct in data
+	TRANSFERS_COMPLETED_EVENT = "transfers:completed"     //Send TransfersInfo struct in data
+	CLIENT_DISCOVERED_EVENT   = "client:discover-servers" //Send ServerDiscoveryInfo struct in data
 )
 
 var (
-	AssetsServer http.Handler //will be initalized from root/init.go
-	MiniServer   MiniWebServer
+	AssetsServer    http.Handler //will be initalized from root/init.go
+	MiniServer      MiniWebServer
+	RelayServerAddr string
 )
 
 var (
+	Dev               bool
 	DefFTPServerName  = getHostname()
 	DefFTPPort        = "2121"
-	DefFTPHost, _     = GetInterfaceIpv4Addr(WifiOrDataInterface.Name)
 	DefFTPWriteAccess = "false"
 	DefAnonymous      = "true"
 	DownloadLimit     = 1                //Won't change anything
@@ -80,31 +91,27 @@ var (
 	DefLocalDir            = getDefRootDir()
 	WifiOrDataInterface, _ = getWifiOrCellularInterface()
 	FTPServer              = MyServer{}
-
-	DiscoveryClient = zeroconf.New()
 )
 
-func init() {
-	MiniServer.Host = DefFTPHost
-	MiniServer.Port = "8080"
-	MiniServer.Conn = &http.Server{
-		Addr: MiniServer.Host + ":" + MiniServer.Port,
-	}
-}
-
-func init() {
+func Setup() error {
 	iface, err := getWifiOrCellularInterface()
 	if err != nil {
-		LogsCh <- err.Error()
-		panic(err)
+		return err
 	}
 
-	_, err = GetInterfaceIpv4Addr(iface.Name)
+	_, err = getInterfaceIpv4Addr(iface.Name)
 	if err != nil {
-		LogsCh <- err.Error()
-		return
+		return err
 	}
 
+	if application.Get().Env.Info().Debug {
+		DefFTPServerName = "Dev"
+		DefFTPPort = "2122"
+		LogsCh <- "Changed port to 2122"
+		Dev = true
+	}
+
+	return nil
 }
 
 func (s *MyServer) BlockUser(host string) {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net"
 
-	"github.com/404errorg6/FTP-server/config"
+	"github.com/404errorg6/share-all/config"
 	ftpserver "github.com/fclairamb/ftpserverlib"
 )
 
@@ -28,7 +28,7 @@ func StartFTP() error {
 		return err
 	}
 
-	config.LogsCh <- fmt.Sprintf("FTP server started on: %v:%v with path: %v", config.FTPServer.Host, config.FTPServer.Port, config.FTPServer.RootDir)
+	config.LogsCh <- fmt.Sprintf("FTP server started on: %v with path: %v", config.FTPServer.Conn.Addr(), config.FTPServer.RootDir)
 	return nil
 }
 

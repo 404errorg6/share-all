@@ -4,21 +4,31 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/404errorg6/FTP-server/config"
-	webshare "github.com/404errorg6/FTP-server/web_share"
+	"github.com/404errorg6/share-all/config"
+	webshare "github.com/404errorg6/share-all/web_share"
 )
 
-func init() {
-	config.MiniServer.Conn.Handler = webshare.MiniMux()
-}
-
 func HandleStartWebUI(w http.ResponseWriter, req *http.Request) {
+	var host string
+	var err error
 
 	if config.MiniServer.IsRunning {
 		goto EXIT
 	}
 
-	config.LogsCh <- fmt.Sprintln("Starting unsecure sharing...")
+	host, err = config.GetHost()
+	if err != nil {
+		config.DisplayError(err, "")
+		return
+	}
+
+	//Initialize miniserver
+	config.MiniServer.Conn = &http.Server{
+		Addr:    host + ":" + "8080",
+		Handler: webshare.MiniMux(),
+	}
+
+	config.LogsCh <- fmt.Sprintf("Starting web-share on %v...", config.MiniServer.Conn.Addr)
 
 	go func() {
 		err := config.MiniServer.Conn.ListenAndServe()
@@ -29,6 +39,5 @@ func HandleStartWebUI(w http.ResponseWriter, req *http.Request) {
 
 EXIT:
 	config.MiniServer.IsRunning = true
-	accessibleAddr := fmt.Sprintf("%v:%v", config.MiniServer.Host, config.MiniServer.Port)
-	config.SendJSON(w, accessibleAddr)
+	config.SendJSON(w, config.MiniServer.Conn.Addr)
 }

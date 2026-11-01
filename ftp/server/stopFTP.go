@@ -3,7 +3,7 @@ package server
 import (
 	"fmt"
 
-	"github.com/404errorg6/FTP-server/config"
+	"github.com/404errorg6/share-all/config"
 )
 
 func StopFTP() error {
@@ -20,7 +20,7 @@ func StopFTP() error {
 	}
 	config.FTPServer.Conn = nil
 	config.FTPServer.IsRunning = false
-	config.DiscoveryClient.Close()
+	discoveryClient.Close()
 
 	config.LogsCh <- "server stopped"
 	return nil

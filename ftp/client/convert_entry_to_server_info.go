@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/404errorg6/FTP-server/config"
+	"github.com/404errorg6/share-all/config"
 	"github.com/betamos/zeroconf"
 )
 
@@ -52,7 +52,7 @@ func getUsableIP(addrs []netip.Addr) (netip.Addr, error) {
 				continue
 			}
 
-			if isLocal(addr) {
+			if isLocal(addr) && !config.Dev {
 				config.LogsCh <- fmt.Sprintf("Skipped local addr: %v", addr.String())
 				continue
 			}
