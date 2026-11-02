@@ -1,13 +1,12 @@
 package services
 
 import (
-	"github.com/404errorg6/share-all/config"
-	"github.com/404errorg6/share-all/ftp/client"
 	"context"
 	"fmt"
 
+	"github.com/404errorg6/share-all/config"
+	"github.com/404errorg6/share-all/ftp/client"
 	"github.com/betamos/zeroconf"
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 var (
@@ -23,18 +22,18 @@ func (d *Discovery) StartDiscovering(ctx context.Context) {
 	default:
 	}
 
-	app := application.Get()
 	discovery, err := zeroconf.New().Browse(
 		func(entry zeroconf.Event) {
 			config.LogsCh <- fmt.Sprintln(entry.Op, entry.Name)
 
-			svrInfo, err := client.ConvertEntryToServerInfo(entry)
+			_, err := client.ConvertEntryToServerInfo(entry)
 			if err != nil {
 				config.LogsCh <- err.Error()
 				return
 			}
 
-			app.Event.Emit("client:discover-servers", svrInfo)
+			// Note: In HTTP-only mode, discovered servers are now available via HTTP endpoint
+			// instead of Wails3 events
 		},
 		zeroconf.NewType(config.SERVICE),
 	).Open()
@@ -44,7 +43,7 @@ func (d *Discovery) StartDiscovering(ctx context.Context) {
 	}
 	defer discovery.Close()
 
-	// Wait for manual stop signal OR Wails context cancellation
+	// Wait for manual stop signal OR context cancellation
 	select {
 	case <-stopDiscovery:
 	case <-ctx.Done():

@@ -4,6 +4,7 @@ import (
 	"github.com/404errorg6/share-all/config"
 	clienthandlers "github.com/404errorg6/share-all/handlers/client_handlers"
 	httphandlers "github.com/404errorg6/share-all/handlers/http_handlers"
+	otihandlers "github.com/404errorg6/share-all/handlers/oti_handlers"
 	serverhandlers "github.com/404errorg6/share-all/handlers/server_handlers"
 	"net/http"
 )
@@ -40,5 +41,8 @@ func Mux() *http.ServeMux {
 	mux.HandleFunc("POST /api/ftp/client/delete", clienthandlers.HandleDelete)          //delete from local, local_path required
 	mux.HandleFunc("GET /api/ftp/discover", clienthandlers.HandlerDiscoverServers)
 	mux.HandleFunc("GET /api/ftp/transfers", clienthandlers.HandleTransfer)
+
+	// OTI Handles
+	mux.HandleFunc("POST /api/oti/discovery", otihandlers.HandleDiscovery)
 	return mux
 }
