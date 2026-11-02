@@ -49,8 +49,20 @@ func HandleSend(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// Emit start event
+	EmitTransferEvent(TransferEvent{
+		Name:       sendReq.LocalFilePath,
+		IsDownload: false,
+	})
+
 	err := oti.SendFileToRemote(clientHost, serverInfo, sendReq.LocalFilePath, sendReq.RemoteDirPath)
 	if err != nil {
+		// Emit error event
+		EmitTransferEvent(TransferEvent{
+			Name:       sendReq.LocalFilePath,
+			IsComplete: true,
+			IsDownload: false,
+		})
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(TransferResponse{
@@ -59,6 +71,13 @@ func HandleSend(w http.ResponseWriter, req *http.Request) {
 		})
 		return
 	}
+
+	// Emit complete event
+	EmitTransferEvent(TransferEvent{
+		Name:       sendReq.LocalFilePath,
+		IsComplete: true,
+		IsDownload: false,
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(TransferResponse{
@@ -89,8 +108,20 @@ func HandleReceive(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// Emit start event
+	EmitTransferEvent(TransferEvent{
+		Name:       recvReq.RemoteFilePath,
+		IsDownload: true,
+	})
+
 	err := oti.RecvFileFromRemote(clientHost, serverInfo, recvReq.LocalDirPath, recvReq.RemoteFilePath)
 	if err != nil {
+		// Emit error event
+		EmitTransferEvent(TransferEvent{
+			Name:       recvReq.RemoteFilePath,
+			IsComplete: true,
+			IsDownload: true,
+		})
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(TransferResponse{
@@ -99,6 +130,13 @@ func HandleReceive(w http.ResponseWriter, req *http.Request) {
 		})
 		return
 	}
+
+	// Emit complete event
+	EmitTransferEvent(TransferEvent{
+		Name:       recvReq.RemoteFilePath,
+		IsComplete: true,
+		IsDownload: true,
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(TransferResponse{
