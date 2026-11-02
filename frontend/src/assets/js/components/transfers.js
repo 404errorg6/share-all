@@ -1,9 +1,8 @@
-import { Events } from '@wailsio/runtime';
-
 globalThis.Components.Transfers = {
     STORAGE_KEY: 'ftp_transfer_history',
     LIMIT: 1000,
     isSubscribed: false,
+    eventSource: null,
 
     init() {
         if (this.isSubscribed) return;
@@ -17,19 +16,32 @@ globalThis.Components.Transfers = {
             const remaining = tracking.filter(t => t.Percent < 100);
             sessionStorage.setItem('ftp_active_tracking', JSON.stringify(remaining));
         }
-        
-        // Listen for real-time transfer updates via Wails events
-        Events.On('transfers:ongoing', (event) => {
-            console.log('Frontend: Received transfers:ongoing event:', event);
-            const data = event && event.data ? event.data : event;
-            this.handleTransferEvent(data, false);
-        });
 
-        Events.On('transfers:completed', (event) => {
-            console.log('Frontend: Received transfers:completed event:', event);
-            const data = event && event.data ? event.data : event;
-            this.handleTransferEvent(data, true);
-        });
+        // Listen for real-time transfer updates via SSE
+        this.eventSource = new EventSource('/api/oti/events');
+
+        this.eventSource.onmessage = (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                if (data.type === 'connected') {
+                    console.log('SSE connected');
+                    return;
+                }
+                this.handleTransferEvent(data, data.is_complete);
+            } catch (e) {
+                console.error('Error parsing SSE event:', e);
+            }
+        };
+
+        this.eventSource.onerror = (error) => {
+            console.error('SSE error:', error);
+            // Attempt to reconnect after 3 seconds
+            setTimeout(() => {
+                if (this.eventSource.readyState === EventSource.CLOSED) {
+                    this.init();
+                }
+            }, 3000);
+        };
     },
 
     getHistory() {
