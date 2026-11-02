@@ -44,5 +44,6 @@ func Mux() *http.ServeMux {
 
 	// OTI Handles
 	mux.HandleFunc("POST /api/oti/discovery", otihandlers.HandleDiscovery)
+	mux.HandleFunc("POST /api/oti/create-key", otihandlers.HandleCreateKey)
 	return mux
 }

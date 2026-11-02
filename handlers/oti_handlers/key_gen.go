@@ -1,0 +1,40 @@
+package oti_handlers
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/404errorg6/share-all/oti"
+)
+
+type CreateKeyResponse struct {
+	Success bool   `json:"success"`
+	Key     string `json:"key,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+func HandleCreateKey(w http.ResponseWriter, req *http.Request) {
+	if req.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Create a connection key using the OTI library
+	key, err := oti.CreateConnectKey(nil)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(CreateKeyResponse{
+			Success: false,
+			Message: err.Error(),
+		})
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(CreateKeyResponse{
+		Success: true,
+		Key:     key,
+		Message: "Connection key created successfully",
+	})
+}
