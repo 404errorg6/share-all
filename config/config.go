@@ -7,7 +7,6 @@ import (
 	"time"
 
 	ftpserver "github.com/fclairamb/ftpserverlib"
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 type FSObject struct { //Struct used for sending to frontend to show entries
@@ -104,12 +103,8 @@ func Setup() error {
 		return err
 	}
 
-	if application.Get().Env.Info().Debug {
-		DefFTPServerName = "Dev"
-		DefFTPPort = "2122"
-		LogsCh <- "Changed port to 2122"
-		Dev = true
-	}
+	// Wails3 application check removed - running in pure HTTP mode
+	// Debug mode can be set via environment variable if needed
 
 	return nil
 }
