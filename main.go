@@ -22,7 +22,7 @@ func init() {
 	config.RelayServerAddr = fmt.Sprintf("/ip4/%s/tcp/%s/p2p/%s", relayIP, relayPort, relayID)
 
 	// Set up static file server for frontend
-	config.AssetsServer = http.FileServer(http.Dir("frontend/dist"))
+	config.AssetsServer = http.FileServer(http.Dir("frontend"))
 }
 
 func main() {
