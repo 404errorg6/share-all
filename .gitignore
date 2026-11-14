@@ -1,2 +1,22 @@
 .agent*/
 .worktrees/
+docs/
+
+# Environment / secrets
+.env
+
+# Build artifacts
+bin/
+build/
+.task/
+
+# Compiled binaries
+*.exe
+share-all-linux
+
+# Auto-generated Wails bindings
+frontend/bindings/
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
