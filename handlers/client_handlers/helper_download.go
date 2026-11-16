@@ -33,6 +33,7 @@ func downloadWithProgressBar(localFilePath, remoteFilePath string) { //Starts an
 
 	if remoteEntry.Type == ftp.EntryTypeFolder {
 		config.LogsCh <- fmt.Sprintf("\"%v\" is a folder, not a file. Cannot download. Exiting...", remoteFilePath)
+		return
 	}
 
 	remoteFile, err := downloadConn.Retr(remoteFilePath)

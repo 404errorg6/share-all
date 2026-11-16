@@ -34,7 +34,7 @@ func HandleConnect(w http.ResponseWriter, req *http.Request) {
 	}
 
 	// Connect to peer using the key
-	err := oti.ConnectUsingKey(clientHost, connectReq.Key)
+	h, info, err := oti.ConnectUsingKey(connectReq.Key)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
@@ -44,6 +44,10 @@ func HandleConnect(w http.ResponseWriter, req *http.Request) {
 		})
 		return
 	}
+
+	// Persist the connection so transfer handlers can use it
+	clientHost = h
+	serverInfo = info
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(ConnectResponse{

@@ -78,6 +78,7 @@ func serveAssets(w http.ResponseWriter, req *http.Request) {
 func serveHTML(w http.ResponseWriter, req *http.Request) {
 	if req.URL.Path == "/" {
 		http.Redirect(w, req, "share.html", http.StatusPermanentRedirect)
+		return
 	}
 
 	httpServer := http.FileServer(http.FS(shareFS))

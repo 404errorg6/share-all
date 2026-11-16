@@ -3,7 +3,9 @@ package serverhandlers
 import (
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
+	"path/filepath"
 
 	"github.com/404errorg6/share-all/config"
 	"github.com/404errorg6/share-all/ftp/client"
@@ -35,6 +37,14 @@ func HandleServeFile(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	defer file.Close()
+
+	// Set Content-Type based on file extension for proper browser preview
+	contentType := mime.TypeByExtension(filepath.Ext(fullPath))
+	if contentType != "" {
+		w.Header().Set("Content-Type", contentType)
+	} else {
+		w.Header().Set("Content-Type", "application/octet-stream")
+	}
 
 	_, err = io.Copy(w, file)
 	if err != nil {

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/404errorg6/share-all/config"
 	"github.com/404errorg6/share-all/ftp/client"
@@ -10,7 +11,9 @@ import (
 )
 
 var (
-	stopDiscovery = make(chan bool, 1)
+	stopDiscovery    = make(chan bool, 1)
+	discoveryMutex   sync.Mutex
+	discoveredServers []config.ServerDiscoveryInfo
 )
 
 type Discovery struct{}
@@ -26,14 +29,16 @@ func (d *Discovery) StartDiscovering(ctx context.Context) {
 		func(entry zeroconf.Event) {
 			config.LogsCh <- fmt.Sprintln(entry.Op, entry.Name)
 
-			_, err := client.ConvertEntryToServerInfo(entry)
+			svrInfo, err := client.ConvertEntryToServerInfo(entry)
 			if err != nil {
 				config.LogsCh <- err.Error()
 				return
 			}
 
-			// Note: In HTTP-only mode, discovered servers are now available via HTTP endpoint
-			// instead of Wails3 events
+			// Store discovered server for HTTP endpoint access
+			discoveryMutex.Lock()
+			discoveredServers = append(discoveredServers, svrInfo)
+			discoveryMutex.Unlock()
 		},
 		zeroconf.NewType(config.SERVICE),
 	).Open()

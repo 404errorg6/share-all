@@ -21,8 +21,7 @@ func init() {
 
 	config.RelayServerAddr = fmt.Sprintf("/ip4/%s/tcp/%s/p2p/%s", relayIP, relayPort, relayID)
 
-	// Set up static file server for frontend
-	config.AssetsServer = http.FileServer(http.Dir("frontend"))
+	// AssetsServer is initialized in init.go using go:embed (embedded frontend)
 }
 
 func main() {

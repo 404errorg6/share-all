@@ -14,50 +14,45 @@ import (
 	"github.com/multiformats/go-multiaddr"
 )
 
-func CreateConnectKey(svrHost host.Host) (string, error) {
-	if svrHost != nil {
-		svrHost.Close()
-	}
-
-	var err error
-	svrHost, err = libp2p.New(
+func CreateConnectKey() (host.Host, string, error) {
+	h, err := libp2p.New(
 		libp2p.ListenAddrStrings("/ip4/0.0.0.0/tcp/0"),
 		libp2p.EnableRelay(),
 		libp2p.ForceReachabilityPrivate(),
 		libp2p.EnableHolePunching(),
 		libp2p.EnableAutoNATv2(),
 	)
-
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
 
-	svrHost.SetStreamHandler(oti_handlers.APP_LS_PROTOCOL, oti_handlers.HandlerLS)
-	svrHost.SetStreamHandler(oti_handlers.APP_FILE_TRANSFER_PROTOCOL, oti_handlers.HandlerFileTransfer)
+	h.SetStreamHandler(oti_handlers.APP_LS_PROTOCOL, oti_handlers.HandlerLS)
+	h.SetStreamHandler(oti_handlers.APP_FILE_TRANSFER_PROTOCOL, oti_handlers.HandlerFileTransfer)
 
 	relayAddr, err := multiaddr.NewMultiaddr(config.RelayServerAddr)
 	if err != nil {
-		return "", err
+		h.Close()
+		return nil, "", err
 	}
 
 	relayInfo, err := peer.AddrInfoFromP2pAddr(relayAddr)
 	if err != nil {
-		return "", err
+		h.Close()
+		return nil, "", err
 	}
 
-	err = svrHost.Connect(context.Background(), *relayInfo)
-	if err != nil {
-		return "", err
+	if err := h.Connect(context.Background(), *relayInfo); err != nil {
+		h.Close()
+		return nil, "", err
 	}
 
-	_, err = client.Reserve(context.Background(), svrHost, *relayInfo)
-	if err != nil {
-		return "", err
+	if _, err := client.Reserve(context.Background(), h, *relayInfo); err != nil {
+		h.Close()
+		return nil, "", err
 	}
 
-	ma := fmt.Sprintf("%s/p2p-circuit/p2p/%s", config.RelayServerAddr, svrHost.ID().String())
+	ma := fmt.Sprintf("%s/p2p-circuit/p2p/%s", config.RelayServerAddr, h.ID().String())
 	key := base64.StdEncoding.EncodeToString([]byte(ma))
 
-	return key, nil
-
+	return h, key, nil
 }

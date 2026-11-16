@@ -9,8 +9,6 @@ import (
 
 func HandleListLocalDir(w http.ResponseWriter, req *http.Request) {
 	localPath := req.FormValue("local_path")
-	localPath = config.ResolveLocalPath(localPath)
-
 	fullPath := config.ResolveLocalPath(localPath)
 	dir, err := os.ReadDir(fullPath)
 	if err != nil {
@@ -18,7 +16,7 @@ func HandleListLocalDir(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	dirObj, err := getLcoalDirObj(dir)
+	dirObj, err := getLocalDirObj(dir)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -27,7 +25,7 @@ func HandleListLocalDir(w http.ResponseWriter, req *http.Request) {
 	config.SendJSON(w, dirObj)
 }
 
-func getLcoalDirObj(dir []os.DirEntry) ([]config.FSObject, error) {
+func getLocalDirObj(dir []os.DirEntry) ([]config.FSObject, error) {
 	dirObj := []config.FSObject{}
 	for _, entry := range dir {
 		info, err := entry.Info()

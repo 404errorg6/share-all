@@ -55,13 +55,21 @@ func HandleEvents(w http.ResponseWriter, req *http.Request) {
 	}()
 
 	// Broadcast events to this client
-	for event := range clientCh {
-		data, err := json.Marshal(event)
-		if err != nil {
-			continue
+	for {
+		select {
+		case <-req.Context().Done():
+			return
+		case event, ok := <-clientCh:
+			if !ok {
+				return
+			}
+			data, err := json.Marshal(event)
+			if err != nil {
+				continue
+			}
+			fmt.Fprintf(w, "data: %s\n\n", data)
+			w.(http.Flusher).Flush()
 		}
-		fmt.Fprintf(w, "data: %s\n\n", data)
-		w.(http.Flusher).Flush()
 	}
 }
 

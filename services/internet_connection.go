@@ -15,20 +15,35 @@ type OTITransfer struct {
 }
 
 func (c *OTITransfer) CloseServer() {
-	c.ServerHost.Close()
+	if c.ServerHost != nil {
+		c.ServerHost.Close()
+	}
 }
 
 func (c *OTITransfer) CloseClient() {
-	c.ClientHost.Close()
+	if c.ClientHost != nil {
+		c.ClientHost.Close()
+	}
 }
 
 // TODO: Might exit before connection
 func (c *OTITransfer) CreateConnectKey() (string, error) { //Server creates the connection key
-	return oti.CreateConnectKey(c.ServerHost)
+	h, key, err := oti.CreateConnectKey()
+	if err != nil {
+		return "", err
+	}
+	c.ServerHost = h
+	return key, nil
 }
 
 func (c *OTITransfer) ConnectUsingKey(key string) error { //Client connects to server using the key
-	return oti.ConnectUsingKey(c.ClientHost, key)
+	h, info, err := oti.ConnectUsingKey(key)
+	if err != nil {
+		return err
+	}
+	c.ClientHost = h
+	c.ServerInfo = info
+	return nil
 }
 
 func (c *OTITransfer) RemoteLS(remotePath string) ([]config.FSObject, error) { //Performs LS on remote server

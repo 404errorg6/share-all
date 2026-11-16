@@ -122,7 +122,9 @@ func (s *MyServer) BlockUser(host string) {
 
 		if client.Host == host {
 			FTPServer.BlackList = append(FTPServer.BlackList, host)
-			client.Context.Close()
+			if client.Context != nil {
+				client.Context.Close()
+			}
 			return brake
 		}
 

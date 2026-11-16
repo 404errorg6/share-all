@@ -174,12 +174,19 @@ func LocalFolderExists(localPath string) bool {
 }
 
 func DisplayError(err error, errType string) {
+	// In HTTP-only mode (no Wails3 app) we cannot open a native window.
+	// Fall back to logging so the process keeps running instead of panicking.
+	if WailsApp == nil {
+		LogsCh <- fmt.Sprintf("[%s] %v", strings.ToTitle(errType), err.Error())
+		return
+	}
+
 	htmlTemplate := getErrWindowTemplate(err, errType)
 
 	// Convert the HTML string into a Data URL
 	dataURL := "data:text/html," + url.PathEscape(htmlTemplate)
 
-	errorWindow := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	errorWindow := (*WailsApp).Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "System Error",
 		Width:            450,
 		Height:           250,

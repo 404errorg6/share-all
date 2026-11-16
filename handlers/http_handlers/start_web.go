@@ -9,25 +9,24 @@ import (
 )
 
 func HandleStartWebUI(w http.ResponseWriter, req *http.Request) {
-	var host string
-	var err error
-
-	if config.MiniServer.IsRunning {
-		goto EXIT
-	}
-
-	host, err = config.GetHost()
-	if err != nil {
-		config.DisplayError(err, "")
+	if config.MiniServer.IsRunning && config.MiniServer.Conn != nil {
+		config.SendJSON(w, config.MiniServer.Conn.Addr)
 		return
 	}
 
-	//Initialize miniserver
+	host, err := config.GetHost()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Initialize miniserver
 	config.MiniServer.Conn = &http.Server{
 		Addr:    host + ":" + "8080",
 		Handler: webshare.MiniMux(),
 	}
 
+	config.MiniServer.IsRunning = true
 	config.LogsCh <- fmt.Sprintf("Starting web-share on %v...", config.MiniServer.Conn.Addr)
 
 	go func() {
@@ -37,7 +36,5 @@ func HandleStartWebUI(w http.ResponseWriter, req *http.Request) {
 		}
 	}()
 
-EXIT:
-	config.MiniServer.IsRunning = true
 	config.SendJSON(w, config.MiniServer.Conn.Addr)
 }

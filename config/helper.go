@@ -16,21 +16,31 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+var (
+	// WailsApp is set by the Wails3 runtime; nil in HTTP-only mode.
+	// Exported so global_helper.go can use it without import cycle.
+	WailsApp *application.App
+)
+
 // TODO: Refactor this shit after kotlin integration
 
 func startTick(c progress.Counter, transferInfo TransferInfo) {
-	app := application.Get()
-
+	// In HTTP-only mode there is no Wails3 app to emit events to.
+	// Track progress locally so the goroutine still cleans up.
 	ticker := progress.NewTicker(context.Background(), c, transferInfo.TotalSize, time.Second)
 	go func() {
 		for t := range ticker {
 			transferInfo.Written = t.N()
 			transferInfo.Percent = t.Percent()
-			app.Event.Emit(TRANSFERS_ONGOING_EVENT, transferInfo)
+			if WailsApp != nil {
+				(*WailsApp).Event.Emit(TRANSFERS_ONGOING_EVENT, transferInfo)
+			}
 		}
 
 		transferInfo.IsComplete = true
-		app.Event.Emit(TRANSFERS_COMPLETED_EVENT, transferInfo)
+		if WailsApp != nil {
+			(*WailsApp).Event.Emit(TRANSFERS_COMPLETED_EVENT, transferInfo)
+		}
 	}()
 }
 

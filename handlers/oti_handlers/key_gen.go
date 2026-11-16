@@ -5,6 +5,11 @@ import (
 	"net/http"
 
 	"github.com/404errorg6/share-all/oti"
+	"github.com/libp2p/go-libp2p/core/host"
+)
+
+var (
+	serverHost host.Host //Used for responding to requests from the other peer
 )
 
 type CreateKeyResponse struct {
@@ -20,7 +25,7 @@ func HandleCreateKey(w http.ResponseWriter, req *http.Request) {
 	}
 
 	// Create a connection key using the OTI library
-	key, err := oti.CreateConnectKey(nil)
+	svrHost, key, err := oti.CreateConnectKey()
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
@@ -30,6 +35,9 @@ func HandleCreateKey(w http.ResponseWriter, req *http.Request) {
 		})
 		return
 	}
+
+	// Persist the server host so it stays alive for handling incoming requests
+	serverHost = svrHost
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(CreateKeyResponse{
