@@ -1,9 +1,22 @@
 .agent*/
+.worktrees/
+docs/
+
+# Environment / secrets
 .env
-.task
-bin
-frontend/dist
-frontend/node_modules
-build/linux
-build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+
+# Build artifacts
+bin/
+build/
+.task/
+
+# Compiled binaries
+*.exe
+share-all-linux
+
+# Auto-generated Wails bindings
 frontend/bindings/
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/dist/
