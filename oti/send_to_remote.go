@@ -2,14 +2,12 @@ package oti
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 
 	"github.com/404errorg6/share-all/config"
 	oti_handlers "github.com/404errorg6/share-all/handlers/oti"
-
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/peer"
 )
@@ -27,12 +25,17 @@ func SendFileToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localFilePat
 		return err
 	}
 
+	var clientFileName string
 	if info.IsDir() {
-		return fmt.Errorf("\"%v\" is not a file", localFilePath)
+		// Recursive folder upload — walk the directory tree and send each file
+		// individually. RecvFileFromClient auto-creates parent dirs via MkdirAll,
+		// so nested structures are preserved on the server.
+		return UploadFolder(clientHost, svrInfo, localFilePath, remoteDirPath)
 	}
+	clientFileName = filepath.Base(localFilePath)
 
 	header := oti_handlers.Header{
-		ClientFileName: filepath.Base(localFilePath),
+		ClientFileName: clientFileName,
 		TransferType:   oti_handlers.RecvFromClient,
 		Path:           remoteDirPath,
 	}

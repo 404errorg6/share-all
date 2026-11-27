@@ -68,3 +68,72 @@ func RecvFileFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPa
 
 	return nil
 }
+
+// FetchFileContent downloads a remote file's raw bytes over p2p without writing
+// anything to disk. Used by the preview HTTP endpoint so the browser can render
+// it directly instead of saving first.
+func FetchFileContent(clientHost host.Host, svrInfo *peer.AddrInfo, remoteFilePath string) ([]byte, error) {
+	stream, err := oti_handlers.GetFTStream(clientHost, svrInfo.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer stream.Close()
+
+	var header oti_handlers.Header
+	header.TransferType = oti_handlers.SendToClient
+	header.Path = remoteFilePath
+
+	headerBytes, err := json.Marshal(header)
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = stream.Write(headerBytes)
+	if err != nil {
+		return nil, err
+	}
+
+	stream.Write([]byte("\n"))
+
+	err = stream.CloseWrite()
+	if err != nil {
+		return nil, err
+	}
+
+	return io.ReadAll(stream)
+}
+
+// SendStreamToRemote sends raw file bytes over p2p to the remote peer without
+// reading from any local filesystem. Used by the browser-facing multipart
+// upload endpoint so in-memory browser File objects can be forwarded directly.
+func SendStreamToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, fileData []byte, fileName, remoteDirPath string) error {
+	stream, err := oti_handlers.GetFTStream(clientHost, svrInfo.ID)
+	if err != nil {
+		return err
+	}
+	defer stream.Close()
+
+	header := oti_handlers.Header{
+		ClientFileName: fileName,
+		TransferType:   oti_handlers.RecvFromClient,
+		Path:           remoteDirPath,
+	}
+
+	headerBytes, err := json.Marshal(header)
+	if err != nil {
+		return err
+	}
+
+	_, err = stream.Write(headerBytes)
+	if err != nil {
+		return err
+	}
+	stream.Write([]byte("\n"))
+
+	_, err = stream.Write(fileData)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}

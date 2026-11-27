@@ -5,9 +5,9 @@
 globalThis.Components.Preview = {
     supportedFormats: {
         image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'],
-        video: ['mp4', 'webm', 'ogg'],
+        video: ['mp4', 'webm', 'ogg', 'mov'],
         pdf: ['pdf'],
-        text: ['txt', 'log', 'js', 'html', 'css', 'json', 'py', 'go', 'java', 'md', 'xml', 'yaml', 'sql', 'sh', 'bat']
+        text: ['txt', 'log', 'js', 'html', 'css', 'json', 'py', 'go', 'java', 'md', 'xml', 'yaml', 'yml', 'sql', 'sh', 'bat', 'mod', 'sum', 'env', 'gitignore', 'dockerfile']
     },
 
     inject() {
@@ -62,12 +62,17 @@ globalThis.Components.Preview = {
         container.innerHTML = `
             <div class="flex flex-col items-center gap-4">
                 <div class="animate-spin size-10 border-4 border-primary border-t-transparent rounded-full font-bold"></div>
-                <p class="text-[10px] font-black uppercase tracking-widest text-primary">Loading Preview...</p>
+                <p class="text-[10px] font-black uppercase tracking-widest text-primary">Deciphering Content...</p>
             </div>
         `;
 
         const ext = name.split('.').pop().toLowerCase();
-        const api = isRemote ? '/api/ftp/server/get-file' : '/api/ftp/client/get-file';
+        // When connected via OTI (Over The Internet), use the p2p get-file
+        // endpoint so previews don't try to talk to a non-existent FTP server.
+        const isOti = globalThis.OTI_CONNECTED === true;
+        const api = isOti
+            ? `/api/oti/get-file?remote_path=${encodeURIComponent(path)}`
+            : (isRemote ? '/api/ftp/server/get-file' : '/api/ftp/client/get-file');
         const paramName = isRemote ? 'remote_path' : 'local_path';
         const url = `${api}?${paramName}=${encodeURIComponent(path)}`;
 
@@ -78,7 +83,7 @@ globalThis.Components.Preview = {
 
         try {
             if (this.supportedFormats.image.includes(ext)) {
-                container.innerHTML = `<img src="${url}" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl animate-fade-in">`;
+                container.innerHTML = `<img src="${url}" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl animate-fade-in" onerror="globalThis.Components.Preview.showUnsupported('${name}', '${path}', ${isRemote}, true)">`;
             } else if (this.supportedFormats.video.includes(ext)) {
                 container.innerHTML = `<video controls autoplay class="max-w-full max-h-full rounded-lg shadow-2xl animate-fade-in"><source src="${url}"></video>`;
             } else if (this.supportedFormats.pdf.includes(ext)) {
@@ -89,7 +94,7 @@ globalThis.Components.Preview = {
                 if (!res.ok) throw new Error('Failed to load text content');
                 const text = await res.text();
                 container.innerHTML = `
-                    <pre class="w-full h-full p-6 text-[11px] font-mono text-slate-300 overflow-auto whitespace-pre-wrap bg-black/30 rounded-lg selection:bg-primary/20 leading-relaxed animate-fade-in">${this.escapeHtml(text)}</pre>
+                    <pre class="w-full h-full p-8 text-[11px] font-mono text-slate-300 overflow-auto whitespace-pre-wrap bg-black/40 rounded-xl selection:bg-primary/20 leading-relaxed animate-fade-in border border-white/5">${this.escapeHtml(text)}</pre>
                 `;
             }
         } catch (e) {

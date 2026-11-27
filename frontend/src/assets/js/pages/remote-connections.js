@@ -1,5 +1,4 @@
-import { StartDiscovering, StopDiscovery } from '../../../../bindings/github.com/404errorg6/share-all/internal/services/discovery.js';
-import { Events } from '@wailsio/runtime';
+
 
 /**
  * Discover Servers (Remote Connections) Page Logic
@@ -115,6 +114,8 @@ export function init() {
     const discoveredCards = new Map();
     let pendingServer = null;
 
+    let discoverySSE = null; // EventSource for /api/ftp/discover
+
     function stopDiscovery() {
         if (discoveryAbortController) {
             discoveryAbortController.abort();
@@ -124,22 +125,9 @@ export function init() {
             clearTimeout(discoveryTimeout);
             discoveryTimeout = null;
         }
-        if (discoveryEventUnsubscribe) {
-            discoveryEventUnsubscribe();
-            discoveryEventUnsubscribe = null;
-        }
-        try {
-            StopDiscovery();
-        } catch (e) {
-            console.warn('Failed to call StopDiscovery:', e);
-        }
-    }
-
-    async function _StartDiscovering() {
-        try {
-            return StartDiscovering();
-        } catch (e) {
-            return Promise.reject(e);
+        if (discoverySSE) {
+            discoverySSE.close();
+            discoverySSE = null;
         }
     }
 
@@ -164,24 +152,21 @@ export function init() {
             stopDiscovery();
         }, 15000);
 
-        try {
-            discoveryEventUnsubscribe = Events.On('client:discover-servers', (event) => {
-                const server = event && event.data ? event.data : event;
+        discoverySSE = new EventSource('/api/ftp/discover');
+
+        discoverySSE.onmessage = (event) => {
+            try {
+                const server = JSON.parse(event.data);
                 const serverId = `${server.Name || ''}-${server.IP}:${server.Port}`;
                 discoveryState.classList.add('hidden');
                 renderDiscoveredServer(serverId, server);
-            });
+            } catch (e) {
+                console.error('Discovery parse error:', e);
+            }
+        };
 
-            const discoveryPromise = _StartDiscovering();
-            signal.addEventListener('abort', () => {
-                if (discoveryPromise && typeof discoveryPromise.cancel === 'function') discoveryPromise.cancel();
-            });
-
-            await discoveryPromise;
-        } catch (err) {
-            if (err.name !== 'AbortError') console.error('Discovery error:', err);
-        } finally {
-            if (discoveryTimeout) clearTimeout(discoveryTimeout);
+        discoverySSE.onerror = () => {
+            stopDiscovery();
             if (discoveredCards.size === 0) {
                 discoveryState.innerHTML = `
                     <span class="material-symbols-outlined text-4xl text-slate-500 mb-3 opacity-20">search_off</span>
@@ -191,9 +176,12 @@ export function init() {
                 discoveryState.classList.remove('hidden');
             }
             if (rescanBtn) rescanBtn.classList.remove('hidden');
-            if (discoveryEventUnsubscribe) discoveryEventUnsubscribe();
             discoveryAbortController = null;
-        }
+        };
+
+        // Stop after 15 seconds or when aborted
+        setTimeout(() => stopDiscovery(), 15000);
+        signal.addEventListener('abort', () => stopDiscovery());
     }
 
     function renderDiscoveredServer(serverId, server) {
@@ -321,7 +309,7 @@ export function init() {
             const response = await fetch('/api/ftp/client/status');
             if (response.ok) {
                 const status = await response.json();
-                if (status === "connected" && !force) {
+                if (status.status === "connected" && !force) {
                     window.location.hash = '#/browse-remote-local';
                     return;
                 }

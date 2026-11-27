@@ -79,7 +79,17 @@ func RecvFileFromClient(s network.Stream, path, fileName string) { //recv from c
 		return
 	}
 
+	fileName = filepath.Clean(filepath.FromSlash(fileName)) // Normalize forward slashes to OS separators
+
 	filePath := filepath.Join(path, fileName)
+
+	// Auto-create parent directories so nested folder uploads work
+	// without requiring the server to pre-seed every intermediate dir.
+	if err := os.MkdirAll(filepath.Dir(filePath), 0755); err != nil {
+		config.LogsCh <- fmt.Sprintf("Error creating parent dirs for \"%v\": %v", filePath, err)
+		return
+	}
+
 	file, err := os.Create(filePath)
 	if err != nil {
 		config.LogsCh <- fmt.Sprintf("Error creating file at \"%v\": %v", filePath, err)

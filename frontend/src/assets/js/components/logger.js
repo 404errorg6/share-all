@@ -1,4 +1,4 @@
-import { Events } from '@wailsio/runtime';
+
 
 globalThis.Components.Logger = {
     isInitialized: false,
@@ -260,9 +260,11 @@ globalThis.Components.Logger = {
 
 
     subscribe() {
-        console.log('Subscribing to session logs via Events...');
-        Events.On('Logs', (event) => {
-            const line = event && event.data ? event.data : event;
+        console.log('Subscribing to session logs via SSE /api/logs...');
+        const es = new EventSource('/api/logs');
+
+        es.onmessage = (event) => {
+            const line = event.data;
             if (typeof line !== 'string' || line.trim().length === 0) return;
 
             const container = document.getElementById('mini-log-container');
@@ -294,7 +296,15 @@ globalThis.Components.Logger = {
             if (this.isAutoScroll && this.isOpen) {
                 container.scrollTop = container.scrollHeight;
             }
-        });
+        };
+
+        es.onerror = () => {
+            console.warn('SSE log connection error, will retry...');
+            // Reconnect after 3 seconds
+            setTimeout(() => this.subscribe(), 3000);
+        };
+
+        this._logSSE = es;
     }
 };
 

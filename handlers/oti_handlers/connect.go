@@ -33,6 +33,9 @@ func HandleConnect(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// Close any existing client connection before creating a new one
+	Disconnect()
+
 	// Connect to peer using the key
 	h, info, err := oti.ConnectUsingKey(connectReq.Key)
 	if err != nil {
@@ -54,4 +57,24 @@ func HandleConnect(w http.ResponseWriter, req *http.Request) {
 		Success: true,
 		Message: "Connected to peer successfully",
 	})
+}
+
+// HandleDisconnect is an HTTP endpoint that closes the OTI client connection
+// and clears session state so subsequent requests correctly report "not connected".
+func HandleDisconnect(w http.ResponseWriter, req *http.Request) {
+	if req.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	Disconnect()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// Disconnect closes the current OTI client host and clears session state.
+func Disconnect() {
+	if clientHost != nil {
+		clientHost.Close()
+		clientHost = nil
+	}
+	serverInfo = nil
 }

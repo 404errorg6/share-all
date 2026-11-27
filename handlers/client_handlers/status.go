@@ -1,18 +1,21 @@
 package clienthandlers
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/404errorg6/share-all/ftp/client"
-	"github.com/404errorg6/share-all/config"
 )
 
 func HandleStatus(w http.ResponseWriter, req *http.Request) {
 	_, err := client.GetClient()
 	if err != nil {
-		config.SendJSON(w, "not-connected")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]string{"status": "not-connected"})
 		return
 	}
 
-	config.SendJSON(w, "connected")
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"status": "connected"})
 }

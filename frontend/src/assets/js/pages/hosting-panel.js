@@ -517,14 +517,14 @@ export function init() {
     // Toggle OTI Server
     if (otiToggleBtn) otiToggleBtn.onclick = async () => {
         try {
-            const OTITransfer = await import('../../../../bindings/github.com/404errorg6/share-all/internal/services/otitransfer.js');
-
             if (!otiServerOn) {
-                // Turn on - Create Connect Key
+                // Turn on - Call HTTP API to create connect key
                 otiStatus.textContent = 'Starting server...';
                 otiToggleBtn.disabled = true;
-                const key = await OTITransfer.CreateConnectKey();
-                if (otiConnectKeyInput) otiConnectKeyInput.value = key;
+                const res = await fetch('/api/oti/create-key', { method: 'POST' });
+                const data = await res.json();
+                if (!data.success) throw new Error(data.message || 'Failed to create key');
+                if (otiConnectKeyInput) otiConnectKeyInput.value = data.key;
                 otiStatus.textContent = 'Server running';
                 otiToggleBtn.classList.remove('bg-slate-700/50', 'text-slate-400');
                 otiToggleBtn.classList.add('bg-green-500/20', 'text-green-500');
@@ -532,10 +532,10 @@ export function init() {
                 if (globalThis.Components?.showToast) globalThis.Components.showToast('Server started, key generated');
                 otiServerOn = true;
             } else {
-                // Turn off - Close Server
+                // Turn off - Server is closed by disconnecting; key is cleared locally
                 otiStatus.textContent = 'Stopping server...';
                 otiToggleBtn.disabled = true;
-                await OTITransfer.CloseServer();
+                // Note: server cleanup happens when the client disconnects via event loop
                 if (otiConnectKeyInput) otiConnectKeyInput.value = '';
                 otiStatus.textContent = 'Server stopped';
                 otiToggleBtn.classList.remove('bg-green-500/20', 'text-green-500');
@@ -575,19 +575,20 @@ export function init() {
         try {
             otiStatus.textContent = 'Connecting...';
             otiConnectBtn.disabled = true;
-            const OTITransfer = await import('../../../../bindings/github.com/404errorg6/share-all/internal/services/otitransfer.js');
-            await OTITransfer.ConnectUsingKey(key);
-            otiStatus.textContent = 'Connected';
+            const res = await fetch('/api/oti/connect', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.message || 'Connection failed');
 
-            // Set global variable for OTI connection
+            otiStatus.textContent = 'Connected';
             globalThis.OTI_CONNECTED = true;
 
             if (globalThis.Components?.showToast) globalThis.Components.showToast('Connected to remote');
 
-            // Show session link in sidebar
             if (globalThis.Components?.Sidebar?.showSessionLink) globalThis.Components.Sidebar.showSessionLink();
-
-            // Navigate to browse-remote-local
             window.location.hash = '#/browse-remote-local';
         } catch (error) {
             otiStatus.textContent = 'Connection failed';

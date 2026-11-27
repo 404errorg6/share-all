@@ -2,14 +2,16 @@ import { FTP_API } from '../ftp-api.js';
 import { Renderer } from '../ftp-renderer.js';
 import { state, ui } from '../ftp-state.js';
 import { Clipboard } from '../ftp-clipboard.js';
-import { Events } from '@wailsio/runtime';
 
 /**
  * Browse Remote Local Page Logic
  */
 
-// Check if connected via OTI (Over The Internet)
-const isOTIConnected = globalThis.OTI_CONNECTED === true;
+// Check if connected via OTI (Over The Internet) — reactive getter so it
+// reflects state changes that happen after this page module loads.
+function isOTIConnected() {
+    return globalThis.OTI_CONNECTED === true;
+}
 
 export const template = `
     <header class="sticky top-0 z-20 bg-background-light/95 dark:bg-background-dark/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
@@ -157,6 +159,14 @@ export const template = `
                     </div>
                     <span class="text-base font-bold">Delete Item</span>
                 </button>
+                <button id="btn-upload-folder"
+                    class="hidden flex items-center gap-4 w-full px-6 py-5 rounded-2xl hover:bg-primary/10 text-primary transition-all active:scale-95 group text-left">
+                    <div
+                        class="size-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all">
+                        <span class="material-symbols-outlined text-[22px]">upload_file</span>
+                    </div>
+                    <span class="text-base font-bold">Upload Folder via OTI</span>
+                </button>
             </div>
             <button id="close-options-btn"
                 class="w-full py-6 text-xs font-black uppercase tracking-[0.2em] text-slate-500 hover:text-red-500 border-t border-slate-100 dark:border-white/5 transition-colors">Cancel</button>
@@ -249,6 +259,10 @@ export function init() {
                 serverInfoEl.innerText = `${currentServer.host}:${currentServer.port}`;
             }
             renderActiveBreadcrumbs(state.currentRemotePath, 'remote');
+            // Auto-refresh remote listing whenever user switches back into
+            // the remote pane while connected via OTI — keeps the view in sync
+            // after transfers complete or connections are restored.
+            if (isOTIConnected()) fetchFiles('remote', state.currentRemotePath, true);
         } else {
             tabLocal.classList.remove('text-slate-400', 'text-slate-500'); tabLocal.classList.add('text-primary');
             tabRemote.classList.remove('text-primary'); tabRemote.classList.add('text-slate-400');
@@ -273,10 +287,16 @@ export function init() {
         if (!silent && syncOverlay) syncOverlay.classList.remove('hidden');
         try {
             let data;
-            if (type === 'remote' && isOTIConnected) {
-                // Use OTI RemoteLS binding for internet connection
-                const OTITransfer = await import('../../../../bindings/github.com/404errorg6/share-all/internal/services/otitransfer.js');
-                data = await OTITransfer.RemoteLS(path);
+            if (type === 'remote' && isOTIConnected()) {
+                // OTI remote directory listing via HTTP API
+                const res = await fetch('/api/oti/ls', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ remote_path: path })
+                });
+                const json = await res.json();
+                if (!json.success) throw new Error(json.message || 'OTI ls failed');
+                data = json.entries || [];
             } else {
                 // Use regular FTP API for local network connection
                 data = await FTP_API.fetchFiles(type, path, forceRefresh);
@@ -285,7 +305,13 @@ export function init() {
             renderActiveBreadcrumbs(path, type);
         } catch (e) {
             handleError(e);
-            if (type === 'remote') {
+            // Only redirect to discover on auth failures (not authenticated / not connected).
+            // Other errors (network timeout, path doesn't exist, etc.) are shown as toast
+            // messages so the user stays on the current page.
+            const isAuthError = e.message?.toLowerCase().includes('authentication')
+                || e.message?.toLowerCase().includes('login')
+                || e.message?.toLowerCase().includes('please login');
+            if (type === 'remote' && isAuthError) {
                 if (globalThis.Components?.showToast) {
                     globalThis.Components.showToast('Remote connection failed. Redirecting to discover...', 'error');
                 }
@@ -313,6 +339,7 @@ export function init() {
             if (entry.IsFolder) {
                 if (type === 'remote') {
                     state.currentRemotePath = normalizedPath;
+                    localStorage.setItem('oti_last_remote_path', normalizedPath);
                     fetchFiles('remote', state.currentRemotePath);
                 } else {
                     state.currentLocalPath = normalizedPath;
@@ -329,7 +356,7 @@ export function init() {
     function renderActiveBreadcrumbs(path, type) {
         const onClick = (targetPath) => {
             if (type === 'local') { state.currentLocalPath = targetPath; fetchFiles('local', targetPath); }
-            else { state.currentRemotePath = targetPath; fetchFiles('remote', targetPath); }
+            else { state.currentRemotePath = targetPath; localStorage.setItem('oti_last_remote_path', targetPath); fetchFiles('remote', targetPath); }
         };
 
         if (state.activePane === type) {
@@ -392,6 +419,7 @@ export function init() {
         const btnPreview = document.getElementById('btn-preview');
         const btnCopy = document.getElementById('btn-copy');
         const btnDelete = document.getElementById('btn-delete');
+        const btnUploadFolder = document.getElementById('btn-upload-folder');
 
         btnPreview.classList.toggle('hidden', entry.IsFolder);
         btnPreview.onclick = () => { closeOptionsModal(); if (globalThis.Preview) globalThis.Preview.show(path, entry.Name, false); };
@@ -401,6 +429,57 @@ export function init() {
 
         btnDelete.classList.remove('hidden');
         btnDelete.onclick = () => { closeOptionsModal(); confirmDelete(path, entry.Name, false); };
+
+        // Show "Upload Folder via OTI" only when: entry is a folder AND OTI is connected
+        const showUploadFolder = entry.IsFolder && isOTIConnected();
+        btnUploadFolder.classList.toggle('hidden', !showUploadFolder);
+        if (showUploadFolder) {
+            btnUploadFolder.onclick = () => {
+                closeOptionsModal();
+                // Open a native folder picker — the resulting FileList gives us
+                // every file with its relative path via webkitRelativePath.
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.setAttribute('webkitdirectory', '');
+                input.setAttribute('directory', '');
+                input.multiple = true;
+                input.click();
+                input.onchange = async (e) => {
+                    const files = Array.from(e.target.files);
+                    if (files.length === 0) return;
+                    const rootFolder = files[0].webkitRelativePath.split('/')[0];
+                    if (syncOverlay) syncOverlay.classList.remove('hidden');
+                    try {
+                        // Build a single multipart form with all files + remote_path.
+                        // The backend forwards each file over p2p individually,
+                        // and RecvFileFromClient auto-creates parent dirs via MkdirAll.
+                        const fd = new FormData();
+                        fd.append('remote_path', state.currentRemotePath);
+                        for (const file of files) {
+                            const relPath = file.webkitRelativePath.substring(rootFolder.length + 1);
+                            // Re-name to include subdirectory relative path so nested
+                            // structure is preserved on the remote side.
+                            const renamed = relPath.includes('/')
+                                ? relPath
+                                : file.name;
+                            fd.append('file', file, renamed);
+                        }
+                        const res = await fetch('/api/oti/send-stream', {
+                            method: 'POST',
+                            body: fd
+                        });
+                        const data = await res.json();
+                        if (!data.success) throw new Error(data.message || 'Upload failed');
+                        if (globalThis.Components?.showToast) globalThis.Components.showToast('Folder uploaded successfully', 'success');
+                        refreshCurrent(true, true);
+                    } catch (err) {
+                        handleError(err);
+                    } finally {
+                        if (syncOverlay) syncOverlay.classList.add('hidden');
+                    }
+                };
+            };
+        }
     }
 
     function closeOptionsModal() {
@@ -531,25 +610,31 @@ export function init() {
         Clipboard.clear(() => refreshCurrent(true));
 
         try {
-            if (isOTIConnected && !isRemoteToLocal) {
-                // Upload to remote via OTI (local to remote)
-                const OTITransfer = await import('../../../../bindings/github.com/404errorg6/share-all/internal/services/otitransfer.js');
+            if (isOTIConnected() && !isRemoteToLocal) {
+                // Upload to remote via OTI (local to remote) - via HTTP API
                 for (const item of items) {
-                    await OTITransfer.SendFileToRemote(item.path, state.currentRemotePath);
+                    const res = await fetch('/api/oti/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ local_path: item.path, remote_path: state.currentRemotePath })
+                    });
+                    const data = await res.json();
+                    if (!data.success) throw new Error(data.message || 'Send failed');
                 }
-                if (globalThis.Components?.showToast) {
-                    globalThis.Components.showToast('Transfer completed successfully', 'success');
-                }
+                if (globalThis.Components?.showToast) globalThis.Components.showToast('Transfer completed successfully', 'success');
                 refreshCurrent(true, true);
-            } else if (isOTIConnected && isRemoteToLocal) {
-                // Download from remote via OTI (remote to local)
-                const OTITransfer = await import('../../../../bindings/github.com/404errorg6/share-all/internal/services/otitransfer.js');
+            } else if (isOTIConnected() && isRemoteToLocal) {
+                // Download from remote via OTI (remote to local) - via HTTP API
                 for (const item of items) {
-                    await OTITransfer.RecvFileFromRemote(state.currentLocalPath, item.path);
+                    const res = await fetch('/api/oti/receive', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ local_path: state.currentLocalPath, remote_path: item.path })
+                    });
+                    const data = await res.json();
+                    if (!data.success) throw new Error(data.message || 'Receive failed');
                 }
-                if (globalThis.Components?.showToast) {
-                    globalThis.Components.showToast('Transfer completed successfully', 'success');
-                }
+                if (globalThis.Components?.showToast) globalThis.Components.showToast('Transfer completed successfully', 'success');
                 refreshCurrent(true, true);
             } else {
                 // Regular FTP transfer
@@ -575,81 +660,14 @@ export function init() {
 
 
 
-    // Wails backend event: emitted by helper.go via app.Event.Emit("item-dropped", files)
-    // Wails v3 spreads Go []string into event.data directly:
-    //   event.data = ["path1", "path2"]          (flat – one arg per path)
-    // OR wraps the whole slice as the first arg:
-    //   event.data = [["path1", "path2"]]         (nested)
-    // Normalise both shapes so we always end up with a plain string[].
-    Events.On('item-dropped', async (event) => {
-        const raw = event?.data;
-        console.log('[item-dropped] raw event.data:', raw);
-
-        let filePaths;
-        if (Array.isArray(raw?.[0])) {
-            // Nested: [["path1", "path2"]]
-            filePaths = raw[0];
-        } else if (Array.isArray(raw) && raw.length > 0) {
-            // Flat: ["path1", "path2"]
-            filePaths = raw;
-        } else {
-            console.warn('[item-dropped] unexpected payload shape, aborting', raw);
-            return;
-        }
-
-        console.log('[item-dropped] resolved paths:', filePaths);
-        if (filePaths.length === 0) return;
-
-        const remotePath = state.currentRemotePath || '.';
-
-        if (globalThis.Components?.showToast) {
-            globalThis.Components.showToast(`Uploading ${filePaths.length} dropped item(s)...`, 'info');
-        }
-
-        try {
-            if (isOTIConnected) {
-                // Use OTI SendFileToRemote for drag-and-drop upload
-                const OTITransfer = await import('../../../../bindings/github.com/404errorg6/share-all/internal/services/otitransfer.js');
-                for (const filePath of filePaths) {
-                    await OTITransfer.SendFileToRemote(filePath, remotePath);
-                }
-                if (globalThis.Components?.showToast) {
-                    globalThis.Components.showToast('Upload completed successfully!', 'success');
-                }
-                refreshCurrent(true, true);
-            } else {
-                // Regular FTP upload
-                const body = new URLSearchParams();
-                body.append('remote_path', remotePath);
-                for (const p of filePaths) {
-                    body.append('local_paths', p);
-                }
-
-                const res = await fetch('/api/ftp/client/upload', {
-                    method: 'POST',
-                    body,
-                });
-
-                if (!res.ok) {
-                    const msg = await res.text();
-                    throw new Error(msg || `Upload failed (${res.status})`);
-                }
-
-                if (globalThis.Components?.showToast) {
-                    globalThis.Components.showToast('Upload completed successfully!', 'success');
-                }
-                refreshCurrent(true, true);
-            }
-        } catch (e) {
-            console.error('[item-dropped] upload error:', e);
-            handleError(e);
-        }
-    });
+    // NOTE: File drop upload via Wails3 events removed for HTTP-only mode.
+    // Drag-and-drop is not supported in browser-based operation at this time.
+    // Users should use the file picker buttons instead.
 
     // Initial state setup
     optContent.classList.add('scale-95', 'opacity-0');
 
-    if (isOTIConnected) {
+    if (isOTIConnected()) {
         // Connected via OTI (Over The Internet)
         currentServer = {
             name: "Internet Connection",
@@ -691,6 +709,11 @@ export function init() {
             }
         }
     }
+
+    // Restore last OTI remote path so reconnecting shows the right directory
+    // instead of always landing at the root ('.').
+    const savedOtiPath = localStorage.getItem('oti_last_remote_path');
+    if (savedOtiPath) state.currentRemotePath = savedOtiPath;
 
     fetchFiles('remote', state.currentRemotePath || '.', false, true);
     fetchFiles('local', state.currentLocalPath || '.', false);

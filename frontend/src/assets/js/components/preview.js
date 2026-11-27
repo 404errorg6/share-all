@@ -67,7 +67,12 @@ globalThis.Components.Preview = {
         `;
 
         const ext = name.split('.').pop().toLowerCase();
-        const api = isRemote ? '/api/ftp/server/get-file' : '/api/ftp/client/get-file';
+        // When connected via OTI (Over The Internet), use the p2p get-file
+        // endpoint so previews don't try to talk to a non-existent FTP server.
+        const isOti = globalThis.OTI_CONNECTED === true;
+        const api = isOti
+            ? `/api/oti/get-file?remote_path=${encodeURIComponent(path)}`
+            : (isRemote ? '/api/ftp/server/get-file' : '/api/ftp/client/get-file');
         const paramName = isRemote ? 'remote_path' : 'local_path';
         const url = `${api}?${paramName}=${encodeURIComponent(path)}`;
 
