@@ -68,6 +68,11 @@ func RecvFileFromClient(s network.Stream, path, fileName string) { //recv from c
 	defer s.Close()
 
 	path = config.ResolveLocalPath(path)
+	if err := os.MkdirAll(path, 0755); err != nil {
+		config.LogsCh <- fmt.Sprintf("Error creating parent dirs for \"%v\": %v", path, err)
+		return
+	}
+
 	info, err := os.Lstat(path)
 	if err != nil {
 		config.LogsCh <- fmt.Sprintf("Error ls-stating \"%v\": %v", path, err)
@@ -80,6 +85,7 @@ func RecvFileFromClient(s network.Stream, path, fileName string) { //recv from c
 	}
 
 	filePath := filepath.Join(path, fileName)
+
 	file, err := os.Create(filePath)
 	if err != nil {
 		config.LogsCh <- fmt.Sprintf("Error creating file at \"%v\": %v", filePath, err)
