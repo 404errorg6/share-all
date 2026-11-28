@@ -3,7 +3,6 @@ package oti_handlers
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/404errorg6/share-all/oti"
@@ -29,7 +28,10 @@ func HandleSendStream(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	// Parse multipart form (max 50 MB per file)
+	// Parse multipart form; up to 50 MB of each part is buffered in memory,
+	// anything larger is spilled to a temp file on disk. The file content is
+	// then streamed to the remote peer in chunks, so the limit no longer caps
+	// the upload size itself.
 	err := req.ParseMultipartForm(50 << 20)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
@@ -59,19 +61,9 @@ func HandleSendStream(w http.ResponseWriter, req *http.Request) {
 				})
 				return
 			}
-			data, readErr := io.ReadAll(file)
+			// Stream the part directly — never buffered whole in memory.
+			sendErr := oti.SendStreamToRemote(clientHost, serverInfo, file, fileHeader.Filename, remotePath)
 			file.Close()
-			if readErr != nil {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusInternalServerError)
-				json.NewEncoder(w).Encode(TransferResponse{
-					Success: false,
-					Message: readErr.Error(),
-				})
-				return
-			}
-
-			sendErr := oti.SendStreamToRemote(clientHost, serverInfo, data, fileHeader.Filename, remotePath)
 			if sendErr != nil {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusInternalServerError)

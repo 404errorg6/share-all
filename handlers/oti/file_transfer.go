@@ -16,7 +16,11 @@ func HandlerFileTransfer(s network.Stream) { //Handles client's file transfer re
 	defer s.Close()
 	var header Header
 
-	headerBytes, err := bufio.NewReader(s).ReadString(byte('\n'))
+	// A single buffered reader is used for BOTH the header and, on uploads,
+	// the file body that follows it. Using a throwaway reader just for the
+	// header would discard any body bytes already read ahead into its buffer.
+	reader := bufio.NewReader(s)
+	headerBytes, err := reader.ReadString(byte('\n'))
 	if err != nil {
 		config.LogsCh <- fmt.Sprintf("Error reading headerBytes: %v", err)
 		return
@@ -35,7 +39,7 @@ func HandlerFileTransfer(s network.Stream) { //Handles client's file transfer re
 	if header.TransferType == SendToClient {
 		SendFileToClient(s, path)
 	} else {
-		RecvFileFromClient(s, path, header.ClientFileName)
+		RecvFileFromClient(s, path, header.ClientFileName, reader)
 	}
 }
 
@@ -67,7 +71,10 @@ func SendFileToClient(s network.Stream, path string) { //send file to client
 	config.LogsCh <- fmt.Sprintf("Sent %v successfully!", filepath.Base(path))
 }
 
-func RecvFileFromClient(s network.Stream, path, fileName string) { //recv from client
+// RecvFileFromClient writes the upload body (streamed from the client) to
+// disk. body is the shared buffered reader that already consumed the header
+// line, so any file bytes it read ahead are preserved.
+func RecvFileFromClient(s network.Stream, path, fileName string, body io.Reader) { //recv from client
 	defer s.Close()
 
 	path = config.ResolveLocalPath(path)
@@ -99,7 +106,7 @@ func RecvFileFromClient(s network.Stream, path, fileName string) { //recv from c
 	}
 	defer file.Close()
 
-	_, err = io.Copy(file, s)
+	_, err = io.Copy(file, body)
 	if err != nil {
 		config.LogsCh <- fmt.Sprintf("Error copying file to \"%v\": %v", filePath, err)
 		return

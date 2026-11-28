@@ -103,10 +103,11 @@ func FetchFileContent(clientHost host.Host, svrInfo *peer.AddrInfo, remoteFilePa
 	return io.ReadAll(stream)
 }
 
-// SendStreamToRemote sends raw file bytes over p2p to the remote peer without
-// reading from any local filesystem. Used by the browser-facing multipart
-// upload endpoint so in-memory browser File objects can be forwarded directly.
-func SendStreamToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, fileData []byte, fileName, remoteDirPath string) error {
+// SendStreamToRemote streams file content over p2p to the remote peer without
+// buffering the whole file in memory or reading from any local filesystem.
+// Used by the browser-facing multipart upload endpoint so browser File
+// objects can be forwarded directly.
+func SendStreamToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, reader io.Reader, fileName, remoteDirPath string) error {
 	stream, err := oti_handlers.GetFTStream(clientHost, svrInfo.ID)
 	if err != nil {
 		return err
@@ -130,10 +131,14 @@ func SendStreamToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, fileData [
 	}
 	stream.Write([]byte("\n"))
 
-	_, err = stream.Write(fileData)
+	// Stream the file content in chunks instead of requiring the caller to
+	// buffer the entire file. io.Copy uses a 32KB buffer, so memory usage
+	// stays flat regardless of file size.
+	_, err = io.Copy(stream, reader)
 	if err != nil {
 		return err
 	}
 
-	return nil
+	// Signal EOF to the remote peer so its io.Copy terminates.
+	return stream.CloseWrite()
 }
