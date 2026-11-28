@@ -2,6 +2,7 @@ package oti
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -39,6 +40,9 @@ func SendFileToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localFilePat
 		TransferType:   oti_handlers.RecvFromClient,
 		Path:           remoteDirPath,
 	}
+
+	config.LogsCh <- fmt.Sprintf("clientFileName: %v", header.ClientFileName)
+	config.LogsCh <- fmt.Sprintf("remoteDirPath: %v", header.Path)
 
 	headerBytes, err := json.Marshal(header)
 	if err != nil {

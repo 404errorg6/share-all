@@ -28,7 +28,10 @@ func HandlerFileTransfer(s network.Stream) { //Handles client's file transfer re
 		return
 	}
 
+	config.LogsCh <- fmt.Sprintf("Received header: %+v", header)
+
 	path := config.ResolveLocalPath(header.Path)
+	config.LogsCh <- fmt.Sprintf("Resolved path: %v", path)
 	if header.TransferType == SendToClient {
 		SendFileToClient(s, path)
 	} else {
@@ -68,14 +71,13 @@ func RecvFileFromClient(s network.Stream, path, fileName string) { //recv from c
 	defer s.Close()
 
 	path = config.ResolveLocalPath(path)
-	info, err := os.Lstat(path)
-	if err != nil {
-		config.LogsCh <- fmt.Sprintf("Error ls-stating \"%v\": %v", path, err)
-		return
-	}
 
-	if !info.IsDir() {
-		config.LogsCh <- fmt.Sprintf("\"%v\" is not a directory", path)
+	// Auto-create the target directory instead of requiring it to pre-exist.
+	// UploadFolder sends nested dirs via header.Path with only the file's
+	// basename as ClientFileName, so the dir won't exist yet on the first
+	// file of a subfolder. (MkdirAll is a no-op when the dir already exists.)
+	if err := os.MkdirAll(path, 0755); err != nil {
+		config.LogsCh <- fmt.Sprintf("Error creating target dir \"%v\": %v", path, err)
 		return
 	}
 

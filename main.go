@@ -7,12 +7,20 @@ import (
 	"os"
 
 	"github.com/404errorg6/share-all/config"
+	"github.com/joho/godotenv"
 )
 
 var (
 	httpHost = "localhost"
 	httpPort = "8085"
 )
+
+func init() {
+	// Load environment variables from .env file
+	if err := godotenv.Load(); err != nil {
+		log.Printf("Note: .env file not found or could not be loaded: %v", err)
+	}
+}
 
 func init() {
 	relayID := os.Getenv("RELAY_PEER_ID")

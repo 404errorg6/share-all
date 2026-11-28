@@ -19,6 +19,7 @@ func Mux() *http.ServeMux {
 	mux.HandleFunc("POST /api/http/web-share/start", httphandlers.HandleStartWebUI)
 	mux.HandleFunc("POST /api/http/web-share/stop", httphandlers.HandleStopWebUI)
 	mux.HandleFunc("GET /api/http/web-share/status", httphandlers.HandleWebStatus)
+	mux.HandleFunc("GET /api/logs", httphandlers.HandleLogs) //SSE stream of live logs
 
 	//FTP server Handles
 	mux.HandleFunc("POST /api/ftp/server/start-ftp", serverhandlers.HandleStartFTP) //start ftp server
