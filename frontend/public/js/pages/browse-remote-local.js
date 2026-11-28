@@ -159,14 +159,6 @@ export const template = `
                     </div>
                     <span class="text-base font-bold">Delete Item</span>
                 </button>
-                <button id="btn-upload-folder"
-                    class="hidden flex items-center gap-4 w-full px-6 py-5 rounded-2xl hover:bg-primary/10 text-primary transition-all active:scale-95 group text-left">
-                    <div
-                        class="size-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all">
-                        <span class="material-symbols-outlined text-[22px]">upload_file</span>
-                    </div>
-                    <span class="text-base font-bold">Upload Folder via OTI</span>
-                </button>
             </div>
             <button id="close-options-btn"
                 class="w-full py-6 text-xs font-black uppercase tracking-[0.2em] text-slate-500 hover:text-red-500 border-t border-slate-100 dark:border-white/5 transition-colors">Cancel</button>
@@ -419,7 +411,6 @@ export function init() {
         const btnPreview = document.getElementById('btn-preview');
         const btnCopy = document.getElementById('btn-copy');
         const btnDelete = document.getElementById('btn-delete');
-        const btnUploadFolder = document.getElementById('btn-upload-folder');
 
         btnPreview.classList.toggle('hidden', entry.IsFolder);
         btnPreview.onclick = () => { closeOptionsModal(); if (globalThis.Preview) globalThis.Preview.show(path, entry.Name, false); };
@@ -429,57 +420,6 @@ export function init() {
 
         btnDelete.classList.remove('hidden');
         btnDelete.onclick = () => { closeOptionsModal(); confirmDelete(path, entry.Name, false); };
-
-        // Show "Upload Folder via OTI" only when: entry is a folder AND OTI is connected
-        const showUploadFolder = entry.IsFolder && isOTIConnected();
-        btnUploadFolder.classList.toggle('hidden', !showUploadFolder);
-        if (showUploadFolder) {
-            btnUploadFolder.onclick = () => {
-                closeOptionsModal();
-                // Open a native folder picker — the resulting FileList gives us
-                // every file with its relative path via webkitRelativePath.
-                const input = document.createElement('input');
-                input.type = 'file';
-                input.setAttribute('webkitdirectory', '');
-                input.setAttribute('directory', '');
-                input.multiple = true;
-                input.click();
-                input.onchange = async (e) => {
-                    const files = Array.from(e.target.files);
-                    if (files.length === 0) return;
-                    const rootFolder = files[0].webkitRelativePath.split('/')[0];
-                    if (syncOverlay) syncOverlay.classList.remove('hidden');
-                    try {
-                        // Build a single multipart form with all files + remote_path.
-                        // The backend forwards each file over p2p individually,
-                        // and RecvFileFromClient auto-creates parent dirs via MkdirAll.
-                        const fd = new FormData();
-                        fd.append('remote_path', state.currentRemotePath);
-                        for (const file of files) {
-                            const relPath = file.webkitRelativePath.substring(rootFolder.length + 1);
-                            // Re-name to include subdirectory relative path so nested
-                            // structure is preserved on the remote side.
-                            const renamed = relPath.includes('/')
-                                ? relPath
-                                : file.name;
-                            fd.append('file', file, renamed);
-                        }
-                        const res = await fetch('/api/oti/send-stream', {
-                            method: 'POST',
-                            body: fd
-                        });
-                        const data = await res.json();
-                        if (!data.success) throw new Error(data.message || 'Upload failed');
-                        if (globalThis.Components?.showToast) globalThis.Components.showToast('Folder uploaded successfully', 'success');
-                        refreshCurrent(true, true);
-                    } catch (err) {
-                        handleError(err);
-                    } finally {
-                        if (syncOverlay) syncOverlay.classList.add('hidden');
-                    }
-                };
-            };
-        }
     }
 
     function closeOptionsModal() {
