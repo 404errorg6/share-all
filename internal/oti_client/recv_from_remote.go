@@ -8,14 +8,15 @@ import (
 	"path/filepath"
 
 	"github.com/404errorg6/share-all/internal/config"
-	oti_handlers "github.com/404errorg6/share-all/internal/handlers/oti_server"
+	oti_server "github.com/404errorg6/share-all/internal/oti_server"
 
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/peer"
 )
 
-func RecvFileFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPath, remoteFilePath string) error {
-	stream, err := oti_handlers.GetFTStream(clientHost, svrInfo)
+// Sends headers and receives data in the stream
+func RecvFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPath, remotePath string) error {
+	stream, err := oti_server.GetFTStream(clientHost, svrInfo)
 	if err != nil {
 		return err
 	}
@@ -31,7 +32,7 @@ func RecvFileFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPa
 		return fmt.Errorf("\"%v\" is not a directory", fullLocalPath)
 	}
 
-	fileName := filepath.Base(remoteFilePath)
+	fileName := filepath.Base(remotePath)
 	localFileName := filepath.Join(fullLocalPath, fileName)
 
 	localFile, err := os.Create(localFileName)
@@ -40,9 +41,9 @@ func RecvFileFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPa
 	}
 	defer localFile.Close()
 
-	var header oti_handlers.Header
-	header.TransferType = oti_handlers.SendToClient
-	header.Path = remoteFilePath
+	var header oti_server.Header
+	header.TransferType = oti_server.SendToClient
+	header.Path = remotePath
 
 	headerBytes, err := json.Marshal(header)
 	if err != nil {
@@ -54,7 +55,10 @@ func RecvFileFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPa
 		return err
 	}
 
-	stream.Write([]byte("\n"))
+	_, err = stream.Write([]byte("\n"))
+	if err != nil {
+		return err
+	}
 
 	err = stream.CloseWrite()
 	if err != nil {

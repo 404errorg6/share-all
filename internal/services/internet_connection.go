@@ -41,7 +41,7 @@ func (c *OTITransfer) RemoteLS(remotePath string) ([]config.FSObject, error) { /
 }
 
 func (c *OTITransfer) RecvFileFromRemote(localDirPath, remoteFilePath string) error {
-	return oti.RecvFileFromRemote(c.ClientHost, c.ServerInfo, localDirPath, remoteFilePath)
+	return oti.RecvFromRemote(c.ClientHost, c.ServerInfo, localDirPath, remoteFilePath)
 }
 
 func (c *OTITransfer) SendFileToRemote(localFilePath, remoteDirPath string) error {

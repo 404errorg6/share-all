@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/404errorg6/share-all/internal/config"
-	oti_handlers "github.com/404errorg6/share-all/internal/handlers/oti_server"
+	oti_handlers "github.com/404errorg6/share-all/internal/oti_server"
 
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/peer"

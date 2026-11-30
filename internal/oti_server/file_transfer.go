@@ -30,13 +30,13 @@ func HandlerFileTransfer(s network.Stream) { //Handles client's file transfer re
 
 	path := config.ResolveLocalPath(header.Path)
 	if header.TransferType == SendToClient {
-		SendFileToClient(s, path)
+		SendTooClient(s, path)
 	} else {
-		RecvFileFromClient(s, path, header.ClientFileName)
+		RecFromClient(s, path, header.ClientFileName)
 	}
 }
 
-func SendFileToClient(s network.Stream, path string) { //send file to client
+func SendTooClient(s network.Stream, path string) { //send file to client
 	info, err := os.Lstat(path)
 	if err != nil {
 		config.LogsCh <- fmt.Sprintf("Error lstat-ing path \"%v\": %v", path, err)
@@ -61,10 +61,10 @@ func SendFileToClient(s network.Stream, path string) { //send file to client
 		return
 	}
 
-	config.LogsCh <- fmt.Sprintf("Sent %v successfully!", filepath.Base(path))
+	config.LogsCh <- fmt.Sprintf("Successfully sent \"%v\" ", filepath.Base(path))
 }
 
-func RecvFileFromClient(s network.Stream, path, fileName string) { //recv from client
+func RecFromClient(s network.Stream, path, fileName string) { //recv from client
 	defer s.Close()
 
 	path = config.ResolveLocalPath(path)

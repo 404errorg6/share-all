@@ -11,6 +11,7 @@ import (
 )
 
 func ConnectUsingKey(clientHost host.Host, key string) (host.Host, *peer.AddrInfo, error) {
+	var svrInfo *peer.AddrInfo
 	if clientHost != nil {
 		clientHost.Close()
 	}
@@ -38,7 +39,7 @@ func ConnectUsingKey(clientHost host.Host, key string) (host.Host, *peer.AddrInf
 		return clientHost, svrInfo, err
 	}
 
-	svrInfo, err := peer.AddrInfoFromP2pAddr(ma)
+	svrInfo, err = peer.AddrInfoFromP2pAddr(ma)
 	if err != nil {
 		return clientHost, svrInfo, err
 	}

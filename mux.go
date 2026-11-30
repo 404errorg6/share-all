@@ -3,8 +3,8 @@ package main
 import (
 	"github.com/404errorg6/share-all/internal/config"
 	clienthandlers "github.com/404errorg6/share-all/internal/handlers/client_handlers"
-	httphandlers "github.com/404errorg6/share-all/internal/handlers/http_handlers"
 	serverhandlers "github.com/404errorg6/share-all/internal/handlers/server_handlers"
+	websharehandlers "github.com/404errorg6/share-all/internal/handlers/web_share"
 	"net/http"
 )
 
@@ -15,9 +15,9 @@ func Mux() *http.ServeMux {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { // Root logic
 		config.AssetsServer.ServeHTTP(w, r)
 	})
-	mux.HandleFunc("POST /api/http/web-share/start", httphandlers.HandleStartWebUI)
-	mux.HandleFunc("POST /api/http/web-share/stop", httphandlers.HandleStopWebUI)
-	mux.HandleFunc("GET /api/http/web-share/status", httphandlers.HandleWebStatus)
+	mux.HandleFunc("POST /api/http/web-share/start", websharehandlers.HandleStartWebUI)
+	mux.HandleFunc("POST /api/http/web-share/stop", websharehandlers.HandleStopWebUI)
+	mux.HandleFunc("GET /api/http/web-share/status", websharehandlers.HandleWebStatus)
 
 	//FTP server Handles
 	mux.HandleFunc("POST /api/ftp/server/start-ftp", serverhandlers.HandleStartFTP) //start ftp server
