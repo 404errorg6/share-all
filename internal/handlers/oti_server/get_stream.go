@@ -9,20 +9,20 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 )
 
-func GetLSStrem(h host.Host, p peer.ID) (network.Stream, error) {
+func GetLSStrem(h host.Host, p *peer.AddrInfo) (network.Stream, error) {
 	var s network.Stream
-	if h == nil {
+	if h == nil || p == nil {
 		return s, fmt.Errorf("Connection error, try reconnecting...")
 	}
 
-	return h.NewStream(context.Background(), p, APP_LS_PROTOCOL)
+	return h.NewStream(context.Background(), p.ID, APP_LS_PROTOCOL)
 }
 
-func GetFTStream(h host.Host, p peer.ID) (network.Stream, error) {
+func GetFTStream(h host.Host, p *peer.AddrInfo) (network.Stream, error) {
 	var s network.Stream
-	if h == nil {
+	if h == nil || p == nil {
 		return s, fmt.Errorf("Connection error, try reconnecting...")
 	}
 
-	return h.NewStream(context.Background(), p, APP_FILE_TRANSFER_PROTOCOL)
+	return h.NewStream(context.Background(), p.ID, APP_FILE_TRANSFER_PROTOCOL)
 }

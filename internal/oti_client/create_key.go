@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/404errorg6/share-all/internal/config"
-	oti_handlers "github.com/404errorg6/share-all/internal/handlers/oti"
+	oti_handlers "github.com/404errorg6/share-all/internal/handlers/oti_server"
 	"github.com/libp2p/go-libp2p"
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/peer"
@@ -14,7 +14,7 @@ import (
 	"github.com/multiformats/go-multiaddr"
 )
 
-func CreateConnectKey(svrHost host.Host) (string, error) {
+func CreateConnectKey(svrHost host.Host) (host.Host, string, error) {
 	if svrHost != nil {
 		svrHost.Close()
 	}
@@ -29,7 +29,7 @@ func CreateConnectKey(svrHost host.Host) (string, error) {
 	)
 
 	if err != nil {
-		return "", err
+		return svrHost, "", err
 	}
 
 	svrHost.SetStreamHandler(oti_handlers.APP_LS_PROTOCOL, oti_handlers.HandlerLS)
@@ -37,27 +37,26 @@ func CreateConnectKey(svrHost host.Host) (string, error) {
 
 	relayAddr, err := multiaddr.NewMultiaddr(config.RelayServerAddr)
 	if err != nil {
-		return "", err
+		return svrHost, "", err
 	}
 
 	relayInfo, err := peer.AddrInfoFromP2pAddr(relayAddr)
 	if err != nil {
-		return "", err
+		return svrHost, "", err
 	}
 
 	err = svrHost.Connect(context.Background(), *relayInfo)
 	if err != nil {
-		return "", err
+		return svrHost, "", err
 	}
 
 	_, err = client.Reserve(context.Background(), svrHost, *relayInfo)
 	if err != nil {
-		return "", err
+		return svrHost, "", err
 	}
 
 	ma := fmt.Sprintf("%s/p2p-circuit/p2p/%s", config.RelayServerAddr, svrHost.ID().String())
 	key := base64.StdEncoding.EncodeToString([]byte(ma))
 
-	return key, nil
-
+	return svrHost, key, nil
 }

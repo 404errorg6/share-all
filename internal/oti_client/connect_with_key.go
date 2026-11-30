@@ -10,7 +10,7 @@ import (
 	"github.com/multiformats/go-multiaddr"
 )
 
-func ConnectUsingKey(clientHost host.Host, key string) error {
+func ConnectUsingKey(clientHost host.Host, key string) (host.Host, *peer.AddrInfo, error) {
 	if clientHost != nil {
 		clientHost.Close()
 	}
@@ -25,28 +25,28 @@ func ConnectUsingKey(clientHost host.Host, key string) error {
 	)
 
 	if err != nil {
-		return err
+		return clientHost, svrInfo, err
 	}
 
 	decoded, err := base64.StdEncoding.DecodeString(key)
 	if err != nil {
-		return err
+		return clientHost, svrInfo, err
 	}
 
 	ma, err := multiaddr.NewMultiaddr(string(decoded))
 	if err != nil {
-		return err
+		return clientHost, svrInfo, err
 	}
 
 	svrInfo, err := peer.AddrInfoFromP2pAddr(ma)
 	if err != nil {
-		return err
+		return clientHost, svrInfo, err
 	}
 
 	err = clientHost.Connect(context.Background(), *svrInfo)
 	if err != nil {
-		return err
+		return clientHost, svrInfo, err
 	}
 
-	return nil
+	return clientHost, svrInfo, nil
 }

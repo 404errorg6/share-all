@@ -5,7 +5,7 @@ import (
 	"io"
 
 	"github.com/404errorg6/share-all/internal/config"
-	oti_handlers "github.com/404errorg6/share-all/internal/handlers/oti"
+	oti_handlers "github.com/404errorg6/share-all/internal/handlers/oti_server"
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/peer"
 )
@@ -13,7 +13,7 @@ import (
 func RemoteLS(clientHost host.Host, svrInfo *peer.AddrInfo, remotePath string) ([]config.FSObject, error) { //Performs LS on remote server
 	var entries []config.FSObject
 
-	stream, err := oti_handlers.GetLSStrem(clientHost, svrInfo.ID)
+	stream, err := oti_handlers.GetLSStrem(clientHost, svrInfo)
 	if err != nil {
 		return entries, err
 	}

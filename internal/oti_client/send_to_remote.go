@@ -2,37 +2,36 @@ package oti
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 
 	"github.com/404errorg6/share-all/internal/config"
-	oti_handlers "github.com/404errorg6/share-all/internal/handlers/oti"
+	oti_handlers "github.com/404errorg6/share-all/internal/handlers/oti_server"
 
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/peer"
 )
 
-func SendFileToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localFilePath, remoteDirPath string) error {
-	stream, err := oti_handlers.GetFTStream(clientHost, svrInfo.ID)
+func SendToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localPath, remoteDirPath string) error {
+	stream, err := oti_handlers.GetFTStream(clientHost, svrInfo)
 	if err != nil {
 		return err
 	}
 	defer stream.Close()
 
-	localFilePath = config.ResolveLocalPath(localFilePath)
-	info, err := os.Lstat(localFilePath)
+	localPath = config.ResolveLocalPath(localPath)
+	info, err := os.Lstat(localPath)
 	if err != nil {
 		return err
 	}
 
 	if info.IsDir() {
-		return fmt.Errorf("\"%v\" is not a file", localFilePath)
+		return uploadFolder(clientHost, svrInfo, localPath, remoteDirPath)
 	}
 
 	header := oti_handlers.Header{
-		ClientFileName: filepath.Base(localFilePath),
+		ClientFileName: filepath.Base(localPath),
 		TransferType:   oti_handlers.RecvFromClient,
 		Path:           remoteDirPath,
 	}
@@ -48,7 +47,7 @@ func SendFileToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localFilePat
 	}
 	stream.Write([]byte("\n"))
 
-	localFile, err := os.Open(localFilePath)
+	localFile, err := os.Open(localPath)
 	if err != nil {
 		return err
 	}
