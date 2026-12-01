@@ -1,7 +1,6 @@
 package oti_handlers
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,41 +15,53 @@ func HandlerFileTransfer(s network.Stream) { //Handles client's file transfer re
 	defer s.Close()
 	var header Header
 
-	headerBytes, err := bufio.NewReader(s).ReadString(byte('\n'))
+	//TODO: use decoder instead
+	err := json.NewDecoder(s).Decode(&header)
 	if err != nil {
-		config.LogsCh <- fmt.Sprintf("Error reading headerBytes: %v", err)
+		config.LogsCh <- fmt.Sprintf("Error decoding stream: %v", err)
 		return
 	}
 
-	err = json.Unmarshal([]byte(headerBytes), &header)
-	if err != nil {
-		config.LogsCh <- fmt.Sprintf("Error unmarshalling data: %v", err)
-		return
-	}
+	/*
+		headerBytes, err := bufio.NewReader(s).ReadString(byte('\n'))
+		if err != nil {
+			config.LogsCh <- fmt.Sprintf("Error reading headerBytes: %v", err)
+			return
+		}
 
-	path := config.ResolveLocalPath(header.Path)
+		err = json.Unmarshal([]byte(headerBytes), &header)
+		if err != nil {
+			config.LogsCh <- fmt.Sprintf("Error unmarshalling data: %v", err)
+			return
+		}
+	*/
+
+	localPath := config.ResolveLocalPath(header.Path)
 	if header.TransferType == SendToClient {
-		SendTooClient(s, path)
+		SendTooClient(s, localPath)
 	} else {
-		RecFromClient(s, path, header.ClientFileName)
+		RecFromClient(s, localPath, header.ClientFileName)
 	}
 }
 
-func SendTooClient(s network.Stream, path string) { //send file to client
-	info, err := os.Lstat(path)
+func SendTooClient(s network.Stream, localPath string) { //send file to client
+	info, err := os.Lstat(localPath)
 	if err != nil {
-		config.LogsCh <- fmt.Sprintf("Error lstat-ing path \"%v\": %v", path, err)
+		config.LogsCh <- fmt.Sprintf("Error lstat-ing path \"%v\": %v", localPath, err)
 		return
 	}
 
 	if info.IsDir() {
-		config.LogsCh <- "The path is not a file: " + "\"" + path + "\""
+		err := sendDir(s, localPath)
+		if err != nil {
+			config.LogsCh <- fmt.Sprintf("Error sending dir: %v", err)
+		}
 		return
 	}
 
-	file, err := os.Open(path)
+	file, err := os.Open(localPath)
 	if err != nil {
-		config.LogsCh <- "Error opening file at " + path + ": " + err.Error()
+		config.LogsCh <- "Error opening file at " + localPath + ": " + err.Error()
 		return
 	}
 	defer file.Close()
@@ -61,30 +72,30 @@ func SendTooClient(s network.Stream, path string) { //send file to client
 		return
 	}
 
-	config.LogsCh <- fmt.Sprintf("Successfully sent \"%v\" ", filepath.Base(path))
+	config.LogsCh <- fmt.Sprintf("Successfully sent \"%v\" ", filepath.Base(localPath))
 }
 
-func RecFromClient(s network.Stream, path, fileName string) { //recv from client
+func RecFromClient(s network.Stream, localPath, fileName string) { //recv from client
 	defer s.Close()
 
-	path = config.ResolveLocalPath(path)
-	if err := os.MkdirAll(path, 0755); err != nil {
-		config.LogsCh <- fmt.Sprintf("Error creating parent dirs for \"%v\": %v", path, err)
+	localPath = config.ResolveLocalPath(localPath)
+	if err := os.MkdirAll(localPath, 0755); err != nil {
+		config.LogsCh <- fmt.Sprintf("Error creating parent dirs for \"%v\": %v", localPath, err)
 		return
 	}
 
-	info, err := os.Lstat(path)
+	info, err := os.Lstat(localPath)
 	if err != nil {
-		config.LogsCh <- fmt.Sprintf("Error ls-stating \"%v\": %v", path, err)
+		config.LogsCh <- fmt.Sprintf("Error ls-stating \"%v\": %v", localPath, err)
 		return
 	}
 
 	if !info.IsDir() {
-		config.LogsCh <- fmt.Sprintf("\"%v\" is not a directory", path)
+		config.LogsCh <- fmt.Sprintf("\"%v\" is not a directory", localPath)
 		return
 	}
 
-	filePath := filepath.Join(path, fileName)
+	filePath := filepath.Join(localPath, fileName)
 
 	file, err := os.Create(filePath)
 	if err != nil {

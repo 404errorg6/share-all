@@ -35,17 +35,24 @@ func SendToRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localPath, remot
 		TransferType:   oti_handlers.RecvFromClient,
 		Path:           remoteDirPath,
 	}
+	/*
+		headerBytes, err := json.Marshal(header)
+		if err != nil {
+			return err
+		}
 
-	headerBytes, err := json.Marshal(header)
+
+		_, err = stream.Write(headerBytes)
+		if err != nil {
+			return err
+		}
+		stream.Write([]byte("\n"))
+	*/
+
+	err = json.NewEncoder(stream).Encode(header)
 	if err != nil {
 		return err
 	}
-
-	_, err = stream.Write(headerBytes)
-	if err != nil {
-		return err
-	}
-	stream.Write([]byte("\n"))
 
 	localFile, err := os.Open(localPath)
 	if err != nil {

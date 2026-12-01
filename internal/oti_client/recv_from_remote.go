@@ -11,11 +11,13 @@ import (
 	oti_server "github.com/404errorg6/share-all/internal/oti_server"
 
 	"github.com/libp2p/go-libp2p/core/host"
+	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 )
 
+// Split into two functions and call both in one
 // Sends headers and receives data in the stream
-func RecvFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPath, remotePath string) error {
+func RecvFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPath, remotePath string, isDir bool) error {
 	stream, err := oti_server.GetFTStream(clientHost, svrInfo)
 	if err != nil {
 		return err
@@ -32,8 +34,16 @@ func RecvFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPath, 
 		return fmt.Errorf("\"%v\" is not a directory", fullLocalPath)
 	}
 
+	if isDir {
+		return RecvDirFromRemote(stream, clientHost, svrInfo, remotePath, fullLocalPath)
+	} else {
+		return RecvFileFromRemote(stream, remotePath, fullLocalPath)
+	}
+}
+
+func RecvFileFromRemote(stream network.Stream, remotePath, localPath string) error {
 	fileName := filepath.Base(remotePath)
-	localFileName := filepath.Join(fullLocalPath, fileName)
+	localFileName := filepath.Join(localPath, fileName)
 
 	localFile, err := os.Create(localFileName)
 	if err != nil {
@@ -45,17 +55,24 @@ func RecvFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPath, 
 	header.TransferType = oti_server.SendToClient
 	header.Path = remotePath
 
-	headerBytes, err := json.Marshal(header)
-	if err != nil {
-		return err
-	}
+	/*
+		headerBytes, err := json.Marshal(header)
+		if err != nil {
+			return err
+		}
 
-	_, err = stream.Write(headerBytes)
-	if err != nil {
-		return err
-	}
+			_, err = stream.Write(headerBytes)
+			if err != nil {
+				return err
+			}
 
-	_, err = stream.Write([]byte("\n"))
+			_, err = stream.Write([]byte("\n"))
+			if err != nil {
+				return err
+			}
+	*/
+
+	err = json.NewEncoder(stream).Encode(header)
 	if err != nil {
 		return err
 	}
@@ -68,6 +85,59 @@ func RecvFromRemote(clientHost host.Host, svrInfo *peer.AddrInfo, localDirPath, 
 	_, err = io.Copy(localFile, stream)
 	if err != nil {
 		return err
+	}
+
+	return nil
+}
+
+func RecvDirFromRemote(stream network.Stream, clientHost host.Host, svrInfo *peer.AddrInfo, requestedRemoteDirPath, localPath string) error {
+	headers := oti_server.Header{}
+
+	headers.Path = requestedRemoteDirPath
+	headers.TransferType = oti_server.SendToClient
+
+	err := json.NewEncoder(stream).Encode(headers)
+	if err != nil {
+		return err
+	}
+
+	//First req sends back folders to make
+	err = json.NewDecoder(stream).Decode(&headers)
+	if err != nil {
+		return err
+	}
+
+	for _, entry := range headers.DirEntryPaths {
+		rel, err := filepath.Rel(filepath.Dir(requestedRemoteDirPath), entry) //Ex: remoteRoot/tmp/sub-sub/sub --> sub-sub/sub if cd was /tmp
+		if err != nil {
+			return err
+		}
+
+		localDirPath := filepath.Join(localPath, rel)
+		err = os.MkdirAll(localDirPath, 0755)
+		if err != nil {
+			return err
+		}
+
+		config.LogsCh <- fmt.Sprintf("Created dir at \"%v\" ", localDirPath)
+	}
+
+	err = json.NewEncoder(stream).Encode(headers)
+	if err != nil {
+		return err
+	}
+
+	//Get files paths to request
+	err = json.NewDecoder(stream).Decode(&headers)
+	if err != nil {
+		return err
+	}
+
+	for _, remoteFilePath := range headers.DirEntryPaths {
+		err := RecvFromRemote(clientHost, svrInfo, localPath, remoteFilePath, false)
+		if err != nil {
+			return err
+		}
 	}
 
 	return nil

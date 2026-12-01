@@ -535,7 +535,7 @@ export function init() {
                 // Upload to remote via OTI (local to remote)
                 const OTITransfer = await import('../../../../bindings/github.com/404errorg6/share-all/internal/services/otitransfer.js');
                 for (const item of items) {
-                    await OTITransfer.SendFileToRemote(item.path, state.currentRemotePath);
+                    await OTITransfer.SendToRemote(item.path, state.currentRemotePath);
                 }
                 if (globalThis.Components?.showToast) {
                     globalThis.Components.showToast('Transfer completed successfully', 'success');
@@ -545,7 +545,7 @@ export function init() {
                 // Download from remote via OTI (remote to local)
                 const OTITransfer = await import('../../../../bindings/github.com/404errorg6/share-all/internal/services/otitransfer.js');
                 for (const item of items) {
-                    await OTITransfer.RecvFileFromRemote(state.currentLocalPath, item.path);
+                    await OTITransfer.RecvFromRemote(state.currentLocalPath, item.path, item.isFolder);
                 }
                 if (globalThis.Components?.showToast) {
                     globalThis.Components.showToast('Transfer completed successfully', 'success');
@@ -608,10 +608,10 @@ export function init() {
 
         try {
             if (isOTIConnected) {
-                // Use OTI SendFileToRemote for drag-and-drop upload
+                // Use OTI SendToRemote for drag-and-drop upload
                 const OTITransfer = await import('../../../../bindings/github.com/404errorg6/share-all/internal/services/otitransfer.js');
                 for (const filePath of filePaths) {
-                    await OTITransfer.SendFileToRemote(filePath, remotePath);
+                    await OTITransfer.SendToRemote(filePath, remotePath);
                 }
                 if (globalThis.Components?.showToast) {
                     globalThis.Components.showToast('Upload completed successfully!', 'success');
