@@ -55,23 +55,6 @@ func RecvFileFromRemote(stream network.Stream, remotePath, localPath string) err
 	header.TransferType = oti_server.SendToClient
 	header.Path = remotePath
 
-	/*
-		headerBytes, err := json.Marshal(header)
-		if err != nil {
-			return err
-		}
-
-			_, err = stream.Write(headerBytes)
-			if err != nil {
-				return err
-			}
-
-			_, err = stream.Write([]byte("\n"))
-			if err != nil {
-				return err
-			}
-	*/
-
 	err = json.NewEncoder(stream).Encode(header)
 	if err != nil {
 		return err
@@ -134,7 +117,16 @@ func RecvDirFromRemote(stream network.Stream, clientHost host.Host, svrInfo *pee
 	}
 
 	for _, remoteFilePath := range headers.DirEntryPaths {
-		err := RecvFromRemote(clientHost, svrInfo, localPath, remoteFilePath, false)
+		//Make paths relative first
+		rel, err := filepath.Rel(filepath.Dir(requestedRemoteDirPath), remoteFilePath)
+		if err != nil {
+			return err
+		}
+
+		newLocalPath := filepath.Join(localPath, rel)
+		config.LogsCh <- fmt.Sprintf("newLocalPath: %v", newLocalPath)
+
+		err = RecvFromRemote(clientHost, svrInfo, filepath.Dir(newLocalPath), remoteFilePath, false)
 		if err != nil {
 			return err
 		}
